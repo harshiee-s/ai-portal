@@ -8,6 +8,15 @@ import {
   doc, query, where, orderBy, limit, onSnapshot, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
 
+// Board/Class option lists — declared up top since several pieces of
+// code (including some that run immediately, like populating the Create
+// User form's Class dropdown) reference these before the rest of the
+// script has finished executing. A `const` used before its declaration
+// line runs throws a ReferenceError (temporal dead zone), which used to
+// abort the whole script partway through and break login entirely.
+const CLASS_OPTIONS = Array.from({length:12}, (_,i)=>`Class ${i+1}`);
+const BOARD_OPTIONS = ['ICSE','CBSE','State'];
+
 // ---- Theme toggle wiring (logo injection + light/dark toggle button) ----
 // Runs once the DOM is ready; the initial theme itself is set synchronously
 // by the small blocking inline <script> at the top of <head> so there's no
@@ -676,8 +685,6 @@ window.goToPage = function(key){
 /* =================================================================
    ENTITY CONFIG — drives generic list/add/edit pages
    ================================================================= */
-const CLASS_OPTIONS = Array.from({length:12}, (_,i)=>`Class ${i+1}`);
-const BOARD_OPTIONS = ['ICSE','CBSE','State'];
 const ENTITIES = {
   students: {
     label:'Students', singular:'Student', icon:'fa-user-graduate', collection:'students',
