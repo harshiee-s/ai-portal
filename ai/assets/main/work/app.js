@@ -139,6 +139,7 @@ onAuthStateChanged(auth, async (user)=>{
         let assignedStudentIds = [];
         let sectionAccessOverrides = {};
         let status = 'Active';
+        let photoUrl = '';
         try{
           const mSnap = await getDoc(doc(db,'mentors',user.uid));
           if(mSnap.exists()){
@@ -146,6 +147,7 @@ onAuthStateChanged(auth, async (user)=>{
             assignedStudentIds = mSnap.data().assignedStudentIds || [];
             sectionAccessOverrides = mSnap.data().sectionAccessOverrides || {};
             status = mSnap.data().status || 'Active';
+            photoUrl = mSnap.data().photoUrl || '';
           }
         }catch(e){ console.warn('Could not load mentor profile', e); }
         if(status === 'Inactive'){
@@ -154,7 +156,7 @@ onAuthStateChanged(auth, async (user)=>{
           return;
         }
         currentUser = user;
-        currentProfile = { ...snap.data(), assignedSubjectIds, assignedStudentIds, sectionAccessOverrides };
+        currentProfile = { ...snap.data(), assignedSubjectIds, assignedStudentIds, sectionAccessOverrides, photoUrl: photoUrl || snap.data().photoUrl || '' };
         enterApp();
         subscribeOwnProfile('mentors', user.uid);
         return;
@@ -166,12 +168,14 @@ onAuthStateChanged(auth, async (user)=>{
         let assignedSubjectIds = [];
         let sectionAccessOverrides = {};
         let status = 'Active';
+        let photoUrl = '';
         try{
           const sSnap = await getDoc(doc(db,'students',user.uid));
           if(sSnap.exists()){
             assignedSubjectIds = sSnap.data().assignedSubjectIds || [];
             sectionAccessOverrides = sSnap.data().sectionAccessOverrides || {};
             status = sSnap.data().status || 'Active';
+            photoUrl = sSnap.data().photoUrl || '';
           }
         }catch(e){ console.warn('Could not load student profile', e); }
         if(status === 'Inactive'){
@@ -180,7 +184,7 @@ onAuthStateChanged(auth, async (user)=>{
           return;
         }
         currentUser = user;
-        currentProfile = { ...snap.data(), assignedSubjectIds, sectionAccessOverrides };
+        currentProfile = { ...snap.data(), assignedSubjectIds, sectionAccessOverrides, photoUrl: photoUrl || snap.data().photoUrl || '' };
         enterApp();
         subscribeOwnProfile('students', user.uid);
         return;
@@ -243,9 +247,11 @@ function subscribeOwnProfile(collectionName, uid){
       ...currentProfile,
       assignedSubjectIds: data.assignedSubjectIds || [],
       assignedStudentIds: data.assignedStudentIds || currentProfile.assignedStudentIds || [],
-      sectionAccessOverrides: data.sectionAccessOverrides || {}
+      sectionAccessOverrides: data.sectionAccessOverrides || {},
+      photoUrl: data.photoUrl || ''
     };
     applySectionAccess();
+    renderTopbarAvatar();
     rehydrateAll();
   }, (err)=>console.warn('Could not subscribe to own profile', err));
 }
@@ -269,13 +275,23 @@ setTimeout(()=>{
   }
 }, 12000);
 
+// Shows the signed-in user's uploaded photo in the topbar avatar, falling
+// back to their initial when they don't have one yet.
+function renderTopbarAvatar(){
+  const el = document.getElementById('tbAvatar');
+  if(!el || !currentProfile) return;
+  const name = currentProfile.name || 'Admin';
+  el.innerHTML = currentProfile.photoUrl
+    ? `<img src="${escapeAttr(currentProfile.photoUrl)}" alt="">`
+    : escapeHtml(name.trim().charAt(0).toUpperCase() || '?');
+}
 function enterApp(){
   hideLoadingScreen();
   document.getElementById('loginScreen').classList.remove('show');
   document.getElementById('app').classList.add('show');
   const name = currentProfile.name || 'Admin';
   document.getElementById('tbName').textContent = name;
-  document.getElementById('tbAvatar').textContent = name.trim().charAt(0).toUpperCase();
+  renderTopbarAvatar();
   const hr = new Date().getHours();
   const greet = hr < 12 ? 'Good Morning' : hr < 17 ? 'Good Afternoon' : 'Good Evening';
   document.getElementById('greetTitle').textContent = `${greet}, ${name.split(' ')[0]}! 👋`;
@@ -563,7 +579,7 @@ function buildSearchResults(query){
       const label = (cfg.itemType==='video'||cfg.itemType==='audio') ? r.name : r.fileName;
       if(label && String(label).toLowerCase().includes(q)){
         results.push({
-          icon:cfg.icon, title:String(label),
+          icon:cfg.icon, title:(cfg.itemType==='video'||cfg.itemType==='audio') ? String(label) : stripHtmlExt(label),
           sub:`${cfg.label} • ${[r.subjectName,r.chapterName].filter(Boolean).join(' › ')}`,
           action:()=>{
             closeMobileSearch();
@@ -581,21 +597,25 @@ function buildSearchResults(query){
   return results.slice(0, 20);
 }
 function renderSearchResults(query){
+  const wrap = document.getElementById('globalSearchDropdown');
   const box = document.getElementById('globalSearchResults');
-  if(!box) return;
+  if(!box || !wrap) return;
   if(!query.trim()){ closeSearch(); return; }
   const results = buildSearchResults(query);
   box.innerHTML = results.length
     ? results.map((r,i)=>`<div class="search-result" data-idx="${i}"><div class="sr-icon"><i class="fa-solid ${r.icon}"></i></div><div><div class="sr-title">${escapeHtml(r.title)}</div><div class="sr-sub">${escapeHtml(r.sub||'')}</div></div></div>`).join('')
     : `<div class="dropdown-empty">No results for "${escapeHtml(query.trim())}"</div>`;
-  box.classList.add('show');
+  wrap.classList.add('show');
+  box.scrollTop = 0;
   box.querySelectorAll('.search-result').forEach(el=>{
     el.addEventListener('click', ()=>results[Number(el.dataset.idx)].action());
   });
 }
 function closeSearch(){
+  const wrap = document.getElementById('globalSearchDropdown');
   const box = document.getElementById('globalSearchResults');
-  if(box){ box.classList.remove('show'); box.innerHTML=''; }
+  if(wrap) wrap.classList.remove('show');
+  if(box) box.innerHTML='';
 }
 function closeMobileSearch(){
   const wrap = document.getElementById('tbSearchWrap');
@@ -661,22 +681,24 @@ const BOARD_OPTIONS = ['ICSE','CBSE','State'];
 const ENTITIES = {
   students: {
     label:'Students', singular:'Student', icon:'fa-user-graduate', collection:'students',
-    columns:[{k:'name',l:'Name'},{k:'email',l:'Email'},{k:'board',l:'Board'},{k:'className',l:'Class'},{k:'assignedSubjectIds',l:'Assigned Subjects',relList:'subjects'},{k:'status',l:'Status',pill:true}],
+    columns:[{k:'name',l:'Name',avatar:true},{k:'email',l:'Email'},{k:'board',l:'Board'},{k:'className',l:'Class'},{k:'assignedSubjectIds',l:'Assigned Subjects',relList:'subjects'},{k:'status',l:'Status',pill:true}],
     fields:[
       {k:'name',l:'Full Name',type:'text',req:true},
+      {k:'photoUrl',l:'Profile Photo',type:'photo'},
       {k:'email',l:'Email',type:'email',req:true},
       {k:'board',l:'Board',type:'select',opts:BOARD_OPTIONS,def:BOARD_OPTIONS[0],req:true},
       {k:'className',l:'Class',type:'select',opts:CLASS_OPTIONS,def:'Class 1',req:true},
-      {k:'assignedSubjectIds',l:'Assign Subjects (portal access)',type:'multiselect',rel:'subjects'},
+      {k:'assignedSubjectIds',l:'Assign Subjects (portal access)',type:'multiselect',rel:'subjects',filterBy:['board','className']},
       {k:'sectionAccessOverrides',l:'Section Access (this student\'s pack)',type:'sectionOverrides'},
       {k:'status',l:'Status',type:'select',opts:['Active','Inactive'],def:'Active'}
     ]
   },
   mentors: {
     label:'Mentors', singular:'Mentor', icon:'fa-chalkboard-user', collection:'mentors',
-    columns:[{k:'name',l:'Name'},{k:'email',l:'Email'},{k:'subject',l:'Subject'},{k:'assignedSubjectIds',l:'Portal Access',relList:'subjects'},{k:'assignedStudentIds',l:'Assigned Students',relList:'students'},{k:'status',l:'Status',pill:true}],
+    columns:[{k:'name',l:'Name',avatar:true},{k:'email',l:'Email'},{k:'subject',l:'Subject'},{k:'assignedSubjectIds',l:'Portal Access',relList:'subjects'},{k:'assignedStudentIds',l:'Assigned Students',relList:'students'},{k:'status',l:'Status',pill:true}],
     fields:[
       {k:'name',l:'Full Name',type:'text',req:true},
+      {k:'photoUrl',l:'Profile Photo',type:'photo'},
       {k:'email',l:'Email',type:'email',req:true},
       {k:'subject',l:'Subject',type:'text',req:true,ph:'e.g. Mathematics'},
       {k:'assignedSubjectIds',l:'Assign Subjects (portal access)',type:'multiselect',rel:'subjects'},
@@ -1013,13 +1035,22 @@ function renderEntityTable(key){
   tbl.innerHTML = `<thead><tr>${cfg.columns.map(c=>`<th>${c.l}</th>`).join('')}<th></th></tr></thead>
     <tbody>${rows.map(r=>`<tr>${cfg.columns.map(c=>renderCell(c,r)).join('')}
       <td style="text-align:right;white-space:nowrap;">
-        ${readOnly ? '' : `${(key==='students'||key==='mentors') ? `<button class="icon-btn" title="Section Access" onclick="openAccessModal('${key}','${r.id}')"><i class="fa-solid fa-shield-halved"></i></button>` : ''}
-        <button class="icon-btn" onclick="openEntityModal('${key}','${r.id}')"><i class="fa-solid fa-pen"></i></button>
-        <button class="icon-btn danger" onclick="deleteEntity('${key}','${r.id}')"><i class="fa-solid fa-trash"></i></button>`}
+        ${readOnly ? '' : `${(key==='students'||key==='mentors') ? `<button class="icon-btn" title="Section Access" data-act="access" data-id="${r.id}"><i class="fa-solid fa-shield-halved"></i></button>` : ''}
+        <button class="icon-btn" data-act="edit" data-id="${r.id}"><i class="fa-solid fa-pen"></i></button>
+        <button class="icon-btn danger" data-act="delete" data-id="${r.id}"><i class="fa-solid fa-trash"></i></button>`}
       </td></tr>`).join('')}</tbody>`;
+  // Row actions are wired via data-act instead of inline onclick="" — keeps
+  // the page's CSP free of 'unsafe-inline' for script attributes.
+  tbl.querySelectorAll('[data-act]').forEach(btn=>{
+    const id = btn.dataset.id;
+    if(btn.dataset.act==='access') btn.addEventListener('click', ()=>openAccessModal(key,id));
+    else if(btn.dataset.act==='edit') btn.addEventListener('click', ()=>openEntityModal(key,id));
+    else if(btn.dataset.act==='delete') btn.addEventListener('click', ()=>deleteEntity(key,id));
+  });
 }
 function renderCell(col, row){
   let val = row[col.k];
+  if(col.avatar) return `<td><div style="display:flex;align-items:center;gap:.6rem;">${avatarHtml(val, row[col.photoKey||'photoUrl'], 'table-avatar')}<span>${val!==undefined && val!==null && val!=='' ? escapeHtml(String(val)) : '—'}</span></div></td>`;
   if(col.date) val = val ? new Date(val).toLocaleDateString('en-IN') : '—';
   if(col.relList){
     const ids = Array.isArray(val) ? val : [];
@@ -1032,6 +1063,11 @@ function renderCell(col, row){
   return `<td>${val!==undefined && val!==null && val!=='' ? escapeHtml(String(val)) : '—'}</td>`;
 }
 function escapeHtml(s){ return s.replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+/* Display-only helper: uploaded HTML resources are stored with their real
+   file name (e.g. "history-2.html") so the upload/download logic keeps
+   working, but the extension is just noise wherever the name is shown to
+   users (cards, search results, the viewer title) — so strip it there. */
+function stripHtmlExt(name){ return String(name||'').replace(/\.html?$/i, ''); }
 // Inactive Students/Mentors shouldn't clutter assignment dropdowns — but if
 // one is already selected on the record being edited, keep it in the list
 // (marked Inactive) so saving doesn't silently drop them.
@@ -1137,15 +1173,20 @@ function renderSessionsCalendar(){
         <div class="sc-title">${escapeHtml(r.title||'Session')}</div>
         <div class="sc-meta">${[r.mentorName?`Mentor: ${escapeHtml(r.mentorName)}`:'', r.subjectName?escapeHtml(r.subjectName):''].filter(Boolean).join(' • ')}</div>
         ${studentNames.length ? `<div style="margin-top:.3rem;"><span style="font-size:.72rem;color:var(--text-3);margin-right:.3rem;">Students:</span>${studentNames.map(n=>`<span class="subject-chip">${escapeHtml(n)}</span>`).join('')}</div>` : ''}
-        ${r.meetingLink?`<a href="${escapeAttr(r.meetingLink)}" target="_blank" rel="noopener" style="font-size:.75rem;color:var(--purple);font-weight:600;display:inline-block;margin-top:.3rem;">Join link <i class="fa-solid fa-arrow-up-right-from-square" style="font-size:.6rem;"></i></a>`:''}
+        ${r.meetingLink?`<a href="${escapeAttr(r.meetingLink)}" target="_blank" rel="noopener noreferrer" style="font-size:.75rem;color:var(--purple);font-weight:600;display:inline-block;margin-top:.3rem;">Join link <i class="fa-solid fa-arrow-up-right-from-square" style="font-size:.6rem;"></i></a>`:''}
         <div style="margin-top:.35rem;"><span class="pill pill-${r.status||'Scheduled'}">${escapeHtml(r.status||'Scheduled')}</span></div>
       </div>
       ${readOnly ? '' : `<div class="sc-actions">
-        <button class="icon-btn" onclick="openEntityModal('sessions','${r.id}')"><i class="fa-solid fa-pen"></i></button>
-        <button class="icon-btn danger" onclick="deleteEntity('sessions','${r.id}')"><i class="fa-solid fa-trash"></i></button>
+        <button class="icon-btn" data-act="edit" data-id="${r.id}"><i class="fa-solid fa-pen"></i></button>
+        <button class="icon-btn danger" data-act="delete" data-id="${r.id}"><i class="fa-solid fa-trash"></i></button>
       </div>`}
     </div>`;
   }).join('') : `<div class="empty-state"><i class="fa-solid fa-calendar-days"></i><h4>No sessions ${calendarSelectedDate?'on this day':'scheduled'}</h4><p>${readOnly ? "You don't have any class scheduled." : 'Click "Schedule Session" to add one.'}</p></div>`;
+  listBox.querySelectorAll('[data-act]').forEach(btn=>{
+    const id = btn.dataset.id;
+    if(btn.dataset.act==='edit') btn.addEventListener('click', ()=>openEntityModal('sessions',id));
+    else if(btn.dataset.act==='delete') btn.addEventListener('click', ()=>deleteEntity('sessions',id));
+  });
 }
 
 /* -------- Modal (add/edit) for entities -------- */
@@ -1171,6 +1212,7 @@ window.openEntityModal = function(key, editId){
   if(offerSubjectExtras) bodyHtml += renderSubjectExtrasHtml();
   document.getElementById('modalBody').innerHTML = bodyHtml;
   wireCascadingFields(cfg);
+  wirePhotoFields(cfg);
   if(offerSubjectExtras) wireSubjectExtras();
   document.getElementById('modalOverlay').classList.add('show');
   document.getElementById('modalBox').classList.remove('wide');
@@ -1213,6 +1255,97 @@ window.openAccessModal = function(key, id){
     finally{ btn.disabled = false; btn.textContent = 'Save Access'; }
   };
 };
+
+/* -------- "My Profile" modal — lets ANY signed-in user (Admin, Mentor, or
+   Student) upload their own photo and edit their display name, from the
+   topbar avatar. Unlike the entity edit forms (admin-only), this is
+   self-service: it writes to the person's own users/ doc, plus their
+   students/ or mentors/ doc so the photo shows up everywhere else (the
+   admin's tables, a student's "My Mentor" card, etc.) via the existing
+   live listeners. -------- */
+window.openMyProfileModal = function(){
+  if(!currentUser || !currentProfile) return;
+  modalCtx = null;
+  const name = currentProfile.name || '';
+  const photoUrl = currentProfile.photoUrl || '';
+  document.getElementById('modalTitle').textContent = 'My Profile';
+  document.getElementById('modalBody').innerHTML = `
+    <div class="f-group">
+      <label class="f-label">Profile Photo</label>
+      <div class="photo-upload-row">
+        ${avatarHtml(name, photoUrl, 'photo-upload-preview')}
+        <div style="flex:1;min-width:0;">
+          <input type="file" accept="image/*" class="f-input" style="padding:.4rem;" id="mpPhotoFile">
+          <p style="font-size:.68rem;color:var(--text-3);margin-top:.35rem;">JPG or PNG, up to ~1.5MB.</p>
+          <button type="button" class="btn btn-ghost" style="margin-top:.4rem;padding:.3rem .7rem;font-size:.72rem;${photoUrl?'':'display:none;'}" id="mpPhotoRemove"><i class="fa-solid fa-trash"></i> Remove photo</button>
+        </div>
+      </div>
+      <input type="hidden" id="mpPhotoUrl" value="${escapeAttr(photoUrl)}">
+    </div>
+    <div class="f-group"><label class="f-label">Full Name</label><input class="f-input" style="padding-left:.9rem;" id="mpName" value="${escapeAttr(name)}"></div>
+    <div class="f-group"><label class="f-label">Email</label><input class="f-input" style="padding-left:.9rem;" value="${escapeAttr(currentProfile.email||'')}" disabled></div>
+  `;
+  const fileInput = document.getElementById('mpPhotoFile');
+  const hidden = document.getElementById('mpPhotoUrl');
+  const removeBtn = document.getElementById('mpPhotoRemove');
+  fileInput.addEventListener('change', ()=>{
+    const file = fileInput.files && fileInput.files[0];
+    if(!file) return;
+    if(!file.type.startsWith('image/')){ showToast('Please choose an image file.', true); fileInput.value=''; return; }
+    if(file.size > 1.5*1024*1024){ showToast('Photo is too large — please use an image under 1.5MB.', true); fileInput.value=''; return; }
+    const reader = new FileReader();
+    reader.onload = ()=>{
+      hidden.value = reader.result;
+      fileInput.closest('.photo-upload-row').querySelector('.photo-upload-preview').innerHTML = `<img src="${escapeAttr(reader.result)}" alt="">`;
+      removeBtn.style.display = '';
+    };
+    reader.readAsDataURL(file);
+  });
+  removeBtn.addEventListener('click', ()=>{
+    hidden.value = '';
+    fileInput.value = '';
+    fileInput.closest('.photo-upload-row').querySelector('.photo-upload-preview').outerHTML = avatarHtml(document.getElementById('mpName').value, '', 'photo-upload-preview');
+    document.getElementById('mpPhotoRemove').style.display = 'none';
+  });
+  document.getElementById('modalOverlay').classList.add('show');
+  document.getElementById('modalBox').classList.remove('wide');
+  document.getElementById('modalSaveBtn').style.display = '';
+  document.getElementById('modalCancelBtn').textContent = 'Cancel';
+  document.getElementById('modalSaveBtn').textContent = 'Save';
+  document.getElementById('modalSaveBtn').onclick = async ()=>{
+    const btn = document.getElementById('modalSaveBtn');
+    const newName = document.getElementById('mpName').value.trim();
+    if(!newName){ showToast('Name is required.', true); return; }
+    const newPhotoUrl = document.getElementById('mpPhotoUrl').value;
+    btn.disabled = true; btn.textContent = 'Saving...';
+    try{
+      await updateDoc(doc(db,'users',currentUser.uid), { name:newName, photoUrl:newPhotoUrl });
+      if(isMentor()) await updateDoc(doc(db,'mentors',currentUser.uid), { name:newName, photoUrl:newPhotoUrl });
+      else if(isStudentRole()) await updateDoc(doc(db,'students',currentUser.uid), { name:newName, photoUrl:newPhotoUrl });
+      currentProfile = { ...currentProfile, name:newName, photoUrl:newPhotoUrl };
+      document.getElementById('tbName').textContent = newName;
+      document.getElementById('greetTitle').textContent = document.getElementById('greetTitle').textContent.replace(/,.*?!/, `, ${newName.split(' ')[0]}!`);
+      renderTopbarAvatar();
+      if(document.getElementById('setName')) document.getElementById('setName').value = newName;
+      showToast('Profile updated.');
+      closeModal();
+    }catch(err){ showToast(err.message, true); }
+    finally{ btn.disabled = false; btn.textContent = 'Save'; }
+  };
+};
+document.getElementById('tbUserBtn').addEventListener('click', openMyProfileModal);
+document.getElementById('tbLogoutBtn').addEventListener('click', (e)=>{ e.stopPropagation(); doLogout(); });
+
+// Static, always-present buttons whose click behavior never changes — wired
+// once here instead of using inline onclick="" attributes, so the page's
+// Content-Security-Policy doesn't need to allow inline script handlers.
+document.getElementById('hamburgerBtn').addEventListener('click', ()=>document.getElementById('sidebar').classList.toggle('open'));
+document.getElementById('aiFullscreenBtn').addEventListener('click', ()=>toggleFullscreenPanel('aiViewerPanel'));
+document.getElementById('lessonViewerBackBtn').addEventListener('click', ()=>goToPage('lessons'));
+document.getElementById('audioViewerBackBtn').addEventListener('click', ()=>goToPage('audioLessons'));
+document.getElementById('quizAttemptBackBtn').addEventListener('click', ()=>goToPage('quizzes'));
+document.getElementById('modalCloseBtn').addEventListener('click', closeModal);
+document.getElementById('modalCancelBtn').addEventListener('click', closeModal);
 
 /* -------- Subject add-modal extras: optionally create a Chapter (and a Topic under it) alongside the Subject -------- */
 function renderSubjectExtrasHtml(){
@@ -1304,16 +1437,54 @@ function renderField(f, editing, cfgFields){
     return `<div class="f-group"><label class="f-label">${f.l}</label><textarea class="f-input" style="padding-left:.9rem;min-height:90px;" id="fld-${f.k}">${escapeHtml(String(val))}</textarea></div>`;
   }
   if(f.type==='multiselect'){
+    // The relation collection may still be loading from Firestore (e.g. a
+    // modal opened moments after login) — show that plainly rather than an
+    // empty-looking box, since refreshOpenModalFilters() will fill it in
+    // once the data actually arrives.
+    if(entityCache[f.rel] === undefined){
+      return `<div class="f-group"><label class="f-label">${f.l}</label>
+        <div class="ms-box" id="fld-${f.k}"><p style="font-size:.78rem;color:var(--text-3);"><i class="fa-solid fa-spinner fa-spin"></i> Loading…</p></div>
+      </div>`;
+    }
     const selected = new Set(Array.isArray(val) ? val : []);
     // Inactive Students/Mentors drop out of assignment lists — except one
     // that's already assigned here, which stays visible (still checked) so
     // editing this record doesn't silently unassign them.
-    const opts = filterActiveOptions(entityCache[f.rel] || [], f.rel, selected);
+    let opts = filterActiveOptions(entityCache[f.rel] || [], f.rel, selected);
+    let emptyMsg = `No ${f.rel==='subjects'?'subjects':'options'} yet — add some in Academic Management first.`;
+    if(f.filterBy){
+      const filterKeys = Array.isArray(f.filterBy) ? f.filterBy : [f.filterBy];
+      const filterVals = filterKeys.map(fb=>{
+        const filterField = (cfgFields||[]).find(x=>x.k===fb);
+        return editing ? (editing[fb] ?? (filterField ? (filterField.def ?? '') : '')) : (filterField ? (filterField.def ?? '') : '');
+      });
+      opts = opts.filter(o=>filterKeys.every((fb,i)=>o[fb]===filterVals[i]));
+      const missingIdx = filterVals.findIndex(v=>!v);
+      if(missingIdx > -1){
+        const missingField = (cfgFields||[]).find(x=>x.k===filterKeys[missingIdx]);
+        emptyMsg = `Select ${missingField ? missingField.l : filterKeys[missingIdx]} first.`;
+      } else {
+        emptyMsg = `No subjects for ${escapeHtml(filterVals.join(' • '))} yet — add one in Academic Management first.`;
+      }
+    }
     return `<div class="f-group"><label class="f-label">${f.l}</label>
       <div class="ms-box" id="fld-${f.k}">
-        ${opts.length ? opts.map(o=>`<label class="ms-opt"><input type="checkbox" value="${o.id}" ${selected.has(o.id)?'checked':''}> ${escapeHtml(o.name||o.title||o.id)} ${o.status==='Inactive'?'<span style="color:var(--text-3);font-size:.68rem;">(Inactive)</span>':''} <span style="color:var(--text-3);font-size:.72rem;">${o.board&&o.className ? `(${escapeHtml(o.board)} • ${escapeHtml(o.className)})` : ''}</span></label>`).join('')
-          : `<p style="font-size:.78rem;color:var(--text-3);">No subjects yet — add some in Academic Management first.</p>`}
+        ${opts.length ? opts.map(o=>`<label class="ms-opt"><input type="checkbox" value="${o.id}" ${selected.has(o.id)?'checked':''}> ${escapeHtml(o.name||o.title||o.id)} ${o.status==='Inactive'?'<span style="color:var(--text-3);font-size:.68rem;">(Inactive)</span>':''} ${f.filterBy ? '' : `<span style="color:var(--text-3);font-size:.72rem;">${o.board&&o.className ? `(${escapeHtml(o.board)} • ${escapeHtml(o.className)})` : ''}</span>`}</label>`).join('')
+          : `<p style="font-size:.78rem;color:var(--text-3);">${emptyMsg}</p>`}
       </div>
+    </div>`;
+  }
+  if(f.type==='photo'){
+    return `<div class="f-group"><label class="f-label">${f.l}</label>
+      <div class="photo-upload-row">
+        ${avatarHtml('', val, 'photo-upload-preview')}
+        <div style="flex:1;min-width:0;">
+          <input type="file" accept="image/*" class="f-input" style="padding:.4rem;" id="fld-${f.k}-file">
+          <p style="font-size:.68rem;color:var(--text-3);margin-top:.35rem;">JPG or PNG, up to ~1.5MB. Square photos look best.</p>
+          <button type="button" class="btn btn-ghost" style="margin-top:.4rem;padding:.3rem .7rem;font-size:.72rem;${val?'':'display:none;'}" id="fld-${f.k}-remove"><i class="fa-solid fa-trash"></i> Remove photo</button>
+        </div>
+      </div>
+      <input type="hidden" id="fld-${f.k}" value="${escapeAttr(val)}">
     </div>`;
   }
   if(f.type==='sectionOverrides'){
@@ -1349,26 +1520,87 @@ function renderField(f, editing, cfgFields){
   return `<div class="f-group"><label class="f-label">${f.l}</label><input class="f-input" style="padding-left:.9rem;" type="${f.type}" id="fld-${f.k}" placeholder="${f.ph||''}" value="${escapeHtml(String(val))}"></div>`;
 }
 
-// When a field (e.g. Board or Class) that another relation field filters by
-// changes, repopulate that dependent field's options to match the new combo.
+// When a field (e.g. Board or Class) that another relation/multiselect field
+// filters by changes, repopulate that dependent field's options to match the
+// new combo. Pulled out as a standalone function (rather than an inline
+// closure) so it can also be re-run from refreshOpenModalFilters() below —
+// needed because Firestore data (e.g. Subjects) can still be loading when a
+// modal is first opened, and without this the filtered list would stay
+// blank forever instead of filling in once the data arrives.
+function applyFieldFilter(f){
+  const filterKeys = Array.isArray(f.filterBy) ? f.filterBy : [f.filterBy];
+  const targetEl = document.getElementById('fld-'+f.k);
+  if(!targetEl) return;
+  const vals = filterKeys.map(fb=>{
+    const el = document.getElementById('fld-'+fb);
+    return el ? el.value : '';
+  });
+  if(f.type==='relation'){
+    const opts = visibleEntityRows(f.rel).filter(o=>filterKeys.every((fb,i)=>o[fb]===vals[i]));
+    const currentVal = targetEl.value;
+    targetEl.innerHTML = `<option value="">— Select ${f.l} —</option>` +
+      opts.map(o=>`<option value="${o.id}" ${o.id===currentVal?'selected':''}>${escapeHtml(o.name||o.title||o.id)}</option>`).join('');
+  } else if(f.type==='multiselect'){
+    if(entityCache[f.rel] === undefined) return; // still loading — leave the "Loading…" placeholder from renderField up
+    // Keep any previously-checked options that still match the new
+    // Board/Class (so switching filters, or data arriving late, doesn't
+    // silently drop them).
+    const prevChecked = new Set([...targetEl.querySelectorAll('input:checked')].map(c=>c.value));
+    let opts = filterActiveOptions(entityCache[f.rel] || [], f.rel, prevChecked);
+    opts = opts.filter(o=>filterKeys.every((fb,i)=>o[fb]===vals[i]));
+    const missingIdx = vals.findIndex(v=>!v);
+    targetEl.innerHTML = missingIdx > -1
+      ? `<p style="font-size:.78rem;color:var(--text-3);">Select ${filterKeys[missingIdx]==='board'?'Board':'Class'} first.</p>`
+      : (opts.length
+          ? opts.map(o=>`<label class="ms-opt"><input type="checkbox" value="${o.id}" ${prevChecked.has(o.id)?'checked':''}> ${escapeHtml(o.name||o.title||o.id)} ${o.status==='Inactive'?'<span style="color:var(--text-3);font-size:.68rem;">(Inactive)</span>':''}</label>`).join('')
+          : `<p style="font-size:.78rem;color:var(--text-3);">No subjects for ${escapeHtml(vals.join(' • '))} yet — add one in Academic Management first.</p>`);
+  }
+}
 function wireCascadingFields(cfg){
   cfg.fields.forEach(f=>{
-    if(f.type==='relation' && f.filterBy){
+    if((f.type==='relation'||f.type==='multiselect') && f.filterBy){
       const filterKeys = Array.isArray(f.filterBy) ? f.filterBy : [f.filterBy];
       const targetEl = document.getElementById('fld-'+f.k);
       if(!targetEl) return;
       const sourceEls = filterKeys.map(fb=>document.getElementById('fld-'+fb)).filter(Boolean);
       if(!sourceEls.length) return;
-      const updateFn = ()=>{
-        const vals = filterKeys.map(fb=>{
-          const el = document.getElementById('fld-'+fb);
-          return el ? el.value : '';
-        });
-        const opts = visibleEntityRows(f.rel).filter(o=>filterKeys.every((fb,i)=>o[fb]===vals[i]));
-        targetEl.innerHTML = `<option value="">— Select ${f.l} —</option>` +
-          opts.map(o=>`<option value="${o.id}">${escapeHtml(o.name||o.title||o.id)}</option>`).join('');
+      sourceEls.forEach(el=>el.addEventListener('change', ()=>applyFieldFilter(f)));
+    }
+  });
+}
+// Wires up every 'photo' field's file input: reads the chosen image as a
+// data URL (client-side, no storage bucket needed — consistent with how
+// uploaded HTML resources are handled elsewhere in this app) and updates
+// the live circular preview + the hidden input saveEntity() reads from.
+function wirePhotoFields(cfg){
+  cfg.fields.forEach(f=>{
+    if(f.type!=='photo') return;
+    const fileInput = document.getElementById('fld-'+f.k+'-file');
+    const hidden = document.getElementById('fld-'+f.k);
+    const removeBtn = document.getElementById('fld-'+f.k+'-remove');
+    if(!fileInput || !hidden) return;
+    const preview = fileInput.closest('.photo-upload-row').querySelector('.photo-upload-preview');
+    fileInput.addEventListener('change', ()=>{
+      const file = fileInput.files && fileInput.files[0];
+      if(!file) return;
+      if(!file.type.startsWith('image/')){ showToast('Please choose an image file.', true); fileInput.value=''; return; }
+      if(file.size > 1.5*1024*1024){ showToast('Photo is too large — please use an image under 1.5MB.', true); fileInput.value=''; return; }
+      const reader = new FileReader();
+      reader.onload = ()=>{
+        hidden.value = reader.result;
+        if(preview) preview.outerHTML = avatarHtml('', reader.result, 'photo-upload-preview');
+        if(removeBtn) removeBtn.style.display = '';
       };
-      sourceEls.forEach(el=>el.addEventListener('change', updateFn));
+      reader.readAsDataURL(file);
+    });
+    if(removeBtn){
+      removeBtn.addEventListener('click', ()=>{
+        hidden.value = '';
+        fileInput.value = '';
+        const currentPreview = fileInput.closest('.photo-upload-row').querySelector('.photo-upload-preview');
+        if(currentPreview) currentPreview.outerHTML = avatarHtml('', '', 'photo-upload-preview');
+        removeBtn.style.display = 'none';
+      });
     }
   });
 }
@@ -1466,6 +1698,14 @@ function initResourceModule(cfg){
 }
 
 function escapeAttr(s){ return String(s).replace(/"/g,'&quot;'); }
+// Renders a circular avatar for any user row — the uploaded photo if there
+// is one, otherwise a plain initial. `cls` picks the size/box (e.g.
+// 'avatar-sm', 'table-avatar', 'tb-avatar'); the element just needs
+// border-radius:50% + overflow:hidden, which all of those already have.
+function avatarHtml(name, photoUrl, cls){
+  if(photoUrl) return `<div class="${cls}"><img src="${escapeAttr(photoUrl)}" alt=""></div>`;
+  return `<div class="${cls}">${escapeHtml((String(name||'').trim().charAt(0) || '?').toUpperCase())}</div>`;
+}
 function emptyCatState(icon, title, msg){
   return `<div class="empty-state" style="grid-column:1/-1;"><i class="fa-solid ${icon}"></i><h4>${title}</h4><p>${msg}</p></div>`;
 }
@@ -1577,14 +1817,17 @@ function renderResFileLevel(cfg, grid){
     <div class="file-card" data-cat data-level="file" data-id="${r.id}">
       <div class="fc-icon"><i class="fa-${isMedia?'solid fa-circle-play':'regular fa-file-code'}"></i></div>
       <div style="flex:1;min-width:0;">
-        <div class="fc-title">${escapeHtml((isMedia ? r.name : r.fileName) || 'Untitled')}</div>
+        <div class="fc-title">${escapeHtml((isMedia ? r.name : stripHtmlExt(r.fileName)) || 'Untitled')}</div>
         <div class="fc-sub">${isMedia?'Added':'Uploaded'} ${r.createdAt?new Date(r.createdAt).toLocaleDateString('en-IN'):''}</div>
       </div>
       <div class="fc-actions">
         <button class="icon-btn" title="View"><i class="fa-solid ${isMedia?'fa-play':'fa-eye'}"></i></button>
-        ${readOnly ? '' : `<button class="icon-btn danger" title="Delete" onclick="event.stopPropagation();deleteResource('${cfg.key}','${r.id}')"><i class="fa-solid fa-trash"></i></button>`}
+        ${readOnly ? '' : `<button class="icon-btn danger" title="Delete" data-act="delete-resource" data-id="${r.id}"><i class="fa-solid fa-trash"></i></button>`}
       </div>
     </div>`).join('');
+  grid.querySelectorAll('[data-act="delete-resource"]').forEach(btn=>{
+    btn.addEventListener('click', (e)=>{ e.stopPropagation(); deleteResource(cfg.key, btn.dataset.id); });
+  });
 }
 
 /* ---- Upload modal with cascading Board → Class → Subject → Chapter → Topic, + Subtopic + file ---- */
@@ -1831,7 +2074,7 @@ function viewResource(moduleKey, id){
   const row = cfg.rows.find(r=>r.id===id);
   if(!row) return;
   activeViewerModule = cfg;
-  document.getElementById('aiViewerTitle').textContent = row.fileName || row.subtopic || 'View Content';
+  document.getElementById('aiViewerTitle').textContent = stripHtmlExt(row.fileName) || row.subtopic || 'View Content';
   document.getElementById('aiViewerMeta').textContent = [row.board, row.className, row.subjectName, row.chapterName, row.topicName, row.subtopic].filter(Boolean).join(' • ');
   document.getElementById('aiViewerBackBtn').innerHTML = `<i class="fa-solid fa-arrow-left"></i> Back to ${cfg.label}`;
   document.getElementById('aiViewerBackBtn').onclick = ()=>goToPage(cfg.key);
@@ -2104,10 +2347,13 @@ function renderQuizListLevel(rows, grid){
         <div class="fc-sub">${qCount} question${qCount===1?'':'s'}${myAttempts?` • Attempted ${myAttempts}×`:''}</div>
       </div>
       <div class="fc-actions">
-        ${qCount ? `<button class="btn btn-primary" style="padding:.5rem .9rem;font-size:.78rem;" onclick="event.stopPropagation();startQuizAttempt('${q.id}')">${myAttempts?'Retake':'Attempt'}</button>` : `<span style="font-size:.72rem;color:var(--text-3);">No questions yet</span>`}
+        ${qCount ? `<button class="btn btn-primary" style="padding:.5rem .9rem;font-size:.78rem;" data-act="start-quiz" data-id="${q.id}">${myAttempts?'Retake':'Attempt'}</button>` : `<span style="font-size:.72rem;color:var(--text-3);">No questions yet</span>`}
       </div>
     </div>`;
   }).join('');
+  grid.querySelectorAll('[data-act="start-quiz"]').forEach(btn=>{
+    btn.addEventListener('click', (e)=>{ e.stopPropagation(); startQuizAttempt(btn.dataset.id); });
+  });
 }
 function onQuizGridClick(e){
   const card = e.target.closest('[data-cat]');
@@ -2192,10 +2438,12 @@ function showQuizResultScreen(score, correct, total){
       <h3 style="font-size:1.15rem;font-weight:800;margin-bottom:.3rem;">Quiz submitted!</h3>
       <p style="font-size:.85rem;color:var(--text-2);margin-bottom:1.6rem;">You answered ${correct} out of ${total} question${total===1?'':'s'} correctly.</p>
       <div style="display:flex;gap:.7rem;justify-content:center;flex-wrap:wrap;">
-        <button class="btn btn-ghost" onclick="goToPage('quizzes')"><i class="fa-solid fa-arrow-left"></i> Back to Quizzes</button>
-        <button class="btn btn-primary" onclick="goToPage('results')"><i class="fa-solid fa-square-poll-vertical"></i> View in Results</button>
+        <button class="btn btn-ghost" id="quizResultBackBtn"><i class="fa-solid fa-arrow-left"></i> Back to Quizzes</button>
+        <button class="btn btn-primary" id="quizResultViewBtn"><i class="fa-solid fa-square-poll-vertical"></i> View in Results</button>
       </div>
     </div>`;
+  document.getElementById('quizResultBackBtn').addEventListener('click', ()=>goToPage('quizzes'));
+  document.getElementById('quizResultViewBtn').addEventListener('click', ()=>goToPage('results'));
   activeQuizAttempt = null;
 }
 
@@ -2205,11 +2453,32 @@ function showQuizResultScreen(score, correct, total){
 function renderCuAssignedSubjects(){
   const box = document.getElementById('cuAssignedSubjects');
   if(!box) return;
+  // Subjects may still be loading from Firestore the first time this runs
+  // (e.g. right after login) — show that plainly instead of a misleading
+  // "no subjects" message that never recovers.
+  if(entityCache.subjects === undefined){
+    box.innerHTML = `<p style="font-size:.78rem;color:var(--text-3);"><i class="fa-solid fa-spinner fa-spin"></i> Loading subjects…</p>`;
+    return;
+  }
   const prevChecked = new Set([...box.querySelectorAll('input:checked')].map(c=>c.value));
-  const subs = entityCache.subjects || [];
+  const isStudent = document.getElementById('cuRole').value === 'student';
+  let subs = entityCache.subjects || [];
+  let emptyMsg = 'No subjects yet — add some in Academic Management first.';
+  if(isStudent){
+    // Students only see subjects for their own Board + Class, so only offer
+    // those to assign here — matches the filtering on the Students edit form.
+    const board = document.getElementById('cuBoard').value;
+    const className = document.getElementById('cuClass').value;
+    if(!board || !className){
+      box.innerHTML = `<p style="font-size:.78rem;color:var(--text-3);">Select Board and Class first.</p>`;
+      return;
+    }
+    subs = subs.filter(s=>s.board===board && s.className===className);
+    emptyMsg = `No subjects for ${escapeHtml(board)} • ${escapeHtml(className)} yet — add one in Academic Management first.`;
+  }
   box.innerHTML = subs.length
-    ? subs.map(s=>`<label class="ms-opt"><input type="checkbox" value="${s.id}" ${prevChecked.has(s.id)?'checked':''}> ${escapeHtml(s.name)} <span style="color:var(--text-3);font-size:.72rem;">(${escapeHtml(s.board)} • ${escapeHtml(s.className)})</span></label>`).join('')
-    : `<p style="font-size:.78rem;color:var(--text-3);">No subjects yet — add some in Academic Management first.</p>`;
+    ? subs.map(s=>`<label class="ms-opt"><input type="checkbox" value="${s.id}" ${prevChecked.has(s.id)?'checked':''}> ${escapeHtml(s.name)} ${isStudent?'':`<span style="color:var(--text-3);font-size:.72rem;">(${escapeHtml(s.board)} • ${escapeHtml(s.className)})</span>`}</label>`).join('')
+    : `<p style="font-size:.78rem;color:var(--text-3);">${emptyMsg}</p>`;
 }
 function renderCuAssignedStudents(){
   const box = document.getElementById('cuAssignedStudents');
@@ -2220,6 +2489,29 @@ function renderCuAssignedStudents(){
     ? stus.map(s=>`<label class="ms-opt"><input type="checkbox" value="${s.id}" ${prevChecked.has(s.id)?'checked':''}> ${escapeHtml(s.name)} ${s.status==='Inactive'?'<span style="color:var(--text-3);font-size:.68rem;">(Inactive)</span>':''} <span style="color:var(--text-3);font-size:.72rem;">(${escapeHtml(s.board||'')} • ${escapeHtml(s.className||'')})</span></label>`).join('')
     : `<p style="font-size:.78rem;color:var(--text-3);">No students yet — add some first.</p>`;
 }
+// Create User photo upload — read as a data URL client-side (same approach
+// as the entity edit forms' photo field) and hang onto it until submit.
+let cuPhotoDataUrl = '';
+document.getElementById('cuPhotoFile').addEventListener('change', ()=>{
+  const fileInput = document.getElementById('cuPhotoFile');
+  const file = fileInput.files && fileInput.files[0];
+  if(!file) return;
+  if(!file.type.startsWith('image/')){ showToast('Please choose an image file.', true); fileInput.value=''; return; }
+  if(file.size > 1.5*1024*1024){ showToast('Photo is too large — please use an image under 1.5MB.', true); fileInput.value=''; return; }
+  const reader = new FileReader();
+  reader.onload = ()=>{
+    cuPhotoDataUrl = reader.result;
+    document.getElementById('cuPhotoPreview').innerHTML = `<img src="${escapeAttr(cuPhotoDataUrl)}" alt="">`;
+    document.getElementById('cuPhotoRemove').style.display = '';
+  };
+  reader.readAsDataURL(file);
+});
+document.getElementById('cuPhotoRemove').addEventListener('click', ()=>{
+  cuPhotoDataUrl = '';
+  document.getElementById('cuPhotoFile').value = '';
+  document.getElementById('cuPhotoPreview').innerHTML = '<i class="fa-solid fa-user"></i>';
+  document.getElementById('cuPhotoRemove').style.display = 'none';
+});
 document.getElementById('cuRole').addEventListener('change', (e)=>{
   const role = e.target.value;
   const isStudent = role==='student';
@@ -2243,6 +2535,9 @@ document.getElementById('cuRole').addEventListener('change', (e)=>{
   if(isMentorRole) renderCuAssignedStudents();
 });
 document.getElementById('cuSectionOverrides').innerHTML = sectionOverridesRowsHtml({}); // populate before first role change
+document.getElementById('cuClass').innerHTML = CLASS_OPTIONS.map(c=>`<option value="${c}">${c}</option>`).join('');
+document.getElementById('cuBoard').addEventListener('change', renderCuAssignedSubjects);
+document.getElementById('cuClass').addEventListener('change', renderCuAssignedSubjects);
 document.getElementById('createUserForm').addEventListener('submit', async e=>{
   e.preventDefault();
   const btn = document.getElementById('cuBtn');
@@ -2259,21 +2554,24 @@ document.getElementById('createUserForm').addEventListener('submit', async e=>{
     await signOut(secondaryAuth);
     await deleteApp(secondaryApp);
 
-    await setDoc(doc(db,'users',uid), { name, email, role, status:'active', createdAt:new Date().toISOString() });
+    await setDoc(doc(db,'users',uid), { name, email, role, photoUrl: cuPhotoDataUrl, status:'active', createdAt:new Date().toISOString() });
     if(role==='admin'){
       // Admins get full access purely from role:'admin' on their users/ doc — no extra profile doc needed.
     } else {
       const assignedSubjectIds = [...document.querySelectorAll('#cuAssignedSubjects input[type="checkbox"]:checked')].map(c=>c.value);
       const sectionAccessOverrides = readSectionOverrides(document.getElementById('cuSectionOverrides'));
       if(role==='student'){
-        await setDoc(doc(db,'students',uid), { name, email, board: document.getElementById('cuBoard').value, className: document.getElementById('cuClass').value.trim(), assignedSubjectIds, sectionAccessOverrides, status:'Active', createdAt:new Date().toISOString() });
+        await setDoc(doc(db,'students',uid), { name, email, photoUrl: cuPhotoDataUrl, board: document.getElementById('cuBoard').value, className: document.getElementById('cuClass').value.trim(), assignedSubjectIds, sectionAccessOverrides, status:'Active', createdAt:new Date().toISOString() });
       }else{
         const assignedStudentIds = [...document.querySelectorAll('#cuAssignedStudents input[type="checkbox"]:checked')].map(c=>c.value);
-        await setDoc(doc(db,'mentors',uid), { name, email, subject: document.getElementById('cuSubject').value.trim(), assignedSubjectIds, assignedStudentIds, sectionAccessOverrides, status:'Active', createdAt:new Date().toISOString() });
+        await setDoc(doc(db,'mentors',uid), { name, email, photoUrl: cuPhotoDataUrl, subject: document.getElementById('cuSubject').value.trim(), assignedSubjectIds, assignedStudentIds, sectionAccessOverrides, status:'Active', createdAt:new Date().toISOString() });
       }
     }
     showToast(`${role.charAt(0).toUpperCase()+role.slice(1)} account created for ${name}.`);
     e.target.reset();
+    cuPhotoDataUrl = '';
+    document.getElementById('cuPhotoPreview').innerHTML = '<i class="fa-solid fa-user"></i>';
+    document.getElementById('cuPhotoRemove').style.display = 'none';
     document.getElementById('cuBoardWrap').style.display = 'block';
     document.getElementById('cuClassWrap').style.display = 'block';
     document.getElementById('cuSubjectWrap').style.display = 'none';
@@ -2346,6 +2644,23 @@ function refreshDependentViews(){
   renderMyStudents();
   renderMyMentors();
   updateOverviewChart();
+  refreshOpenModalFilters();
+  renderCuAssignedSubjects();
+  renderCuAssignedStudents();
+}
+// Re-applies any Board/Class-filtered fields (Assign Subjects, etc.) on
+// whichever entity modal is currently open. Needed because this runs every
+// time entityCache updates — including the very first time Subjects finish
+// loading from Firestore, which can happen *after* a modal was already
+// opened. Without this, a filtered list could stay stuck on "No subjects
+// yet" (or blank) even though the data has since arrived.
+function refreshOpenModalFilters(){
+  if(!modalCtx) return;
+  const overlay = document.getElementById('modalOverlay');
+  if(!overlay || !overlay.classList.contains('show')) return;
+  const cfg = ENTITIES[modalCtx.key];
+  if(!cfg) return;
+  cfg.fields.forEach(f=>{ if((f.type==='relation'||f.type==='multiselect') && f.filterBy) applyFieldFilter(f); });
 }
 
 function renderMyStudents(){
@@ -2354,7 +2669,7 @@ function renderMyStudents(){
   const rows = visibleStudentRows().filter(s=>s.status!=='Inactive');
   tbl.innerHTML = rows.length
     ? `<thead><tr><th>Name</th><th>Board</th><th>Class</th><th>Status</th></tr></thead>
-       <tbody>${rows.map(s=>`<tr><td>${escapeHtml(s.name||'—')}</td><td>${escapeHtml(s.board||'—')}</td><td>${escapeHtml(s.className||'—')}</td><td><span class="pill pill-${s.status}">${escapeHtml(s.status||'—')}</span></td></tr>`).join('')}</tbody>`
+       <tbody>${rows.map(s=>`<tr><td><div class="cell-user">${avatarHtml(s.name, s.photoUrl, 'avatar-sm')}${escapeHtml(s.name||'—')}</div></td><td>${escapeHtml(s.board||'—')}</td><td>${escapeHtml(s.className||'—')}</td><td><span class="pill pill-${s.status}">${escapeHtml(s.status||'—')}</span></td></tr>`).join('')}</tbody>`
     : `<tr><td><div class="empty-state"><i class="fa-solid fa-user-graduate"></i><h4>No students assigned yet</h4><p>Ask an admin to assign students to you.</p></div></td></tr>`;
 }
 function renderMyMentors(){
@@ -2364,8 +2679,8 @@ function renderMyMentors(){
   const rows = (entityCache.mentors||[]).filter(m=>(m.assignedStudentIds||[]).includes(myUid) && m.status!=='Inactive');
   tbl.innerHTML = rows.length
     ? `<thead><tr><th>Name</th><th>Subject</th><th>Email</th></tr></thead>
-       <tbody>${rows.map(m=>`<tr><td>${escapeHtml(m.name||'—')}</td><td>${escapeHtml(m.subject||'—')}</td><td>${escapeHtml(m.email||'—')}</td></tr>`).join('')}</tbody>`
-    : `<tr><td><div class="empty-state"><i class="fa-solid fa-chalkboard-user"></i><h4>No mentors assigned yet</h4><p>Your admin hasn't assigned a mentor to you yet.</p></div></td></tr>`;
+       <tbody>${rows.map(m=>`<tr><td><div class="cell-user">${avatarHtml(m.name, m.photoUrl, 'avatar-sm')}${escapeHtml(m.name||'—')}</div></td><td>${escapeHtml(m.subject||'—')}</td><td>${escapeHtml(m.email||'—')}</td></tr>`).join('')}</tbody>`
+    : `<tr><td><div class="empty-state"><i class="fa-solid fa-chalkboard-user"></i><h4>No mentors assigned yet</h4><p>No mentors are assigned</p></div></td></tr>`;
 }
 
 function renderRecentUsers(){
@@ -2377,7 +2692,7 @@ function renderRecentUsers(){
   if(!all.length){ tbl.innerHTML = `<tr><td><div class="empty-state"><i class="fa-solid fa-users"></i><h4>No users yet</h4><p>Add students or mentors to see them here.</p></div></td></tr>`; return; }
   tbl.innerHTML = `<thead><tr><th>Name</th><th>Role</th><th>Class / Subject</th><th>Status</th></tr></thead>
     <tbody>${all.map(u=>`<tr>
-      <td><div class="cell-user"><div class="avatar-sm">${(u.name||'?').charAt(0).toUpperCase()}</div>${escapeHtml(u.name||'')}</div></td>
+      <td><div class="cell-user">${avatarHtml(u.name, u.photoUrl, 'avatar-sm')}${escapeHtml(u.name||'')}</div></td>
       <td><span class="pill pill-role">${u.role}</span></td>
       <td>${escapeHtml(u.classSubject||'—')}</td>
       <td><span class="pill pill-${u.status}">${u.status||'—'}</span></td>
@@ -2433,8 +2748,9 @@ document.getElementById('setSaveBtn').addEventListener('click', async ()=>{
   const name = document.getElementById('setName').value.trim();
   try{
     await updateDoc(doc(db,'users',currentUser.uid), { name });
+    currentProfile = { ...currentProfile, name };
     document.getElementById('tbName').textContent = name;
-    document.getElementById('tbAvatar').textContent = name.charAt(0).toUpperCase();
+    renderTopbarAvatar();
     showToast('Profile updated.');
   }catch(err){ showToast(err.message, true); }
 });
