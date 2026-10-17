@@ -1,0 +1,1229 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>PageReel</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600;6..72,700&family=Inter:wght@400;500;600;700&family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Noto+Sans:wght@400;600;700&family=Noto+Sans+Devanagari:wght@400;700&family=Noto+Sans+Kannada:wght@400;700&family=Noto+Sans+Tamil:wght@400;700&family=Noto+Sans+Telugu:wght@400;700&family=Noto+Sans+Malayalam:wght@400;700&family=Noto+Sans+Bengali:wght@400;700&family=Noto+Sans+Gujarati:wght@400;700&family=JetBrains+Mono:wght@500&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/build/mp4-muxer.js"></script>
+<style>
+body{margin:0}[hidden]{display:none!important}img{max-width:100%}
+/* Layout: a two-pane studio — controls rail on the left, the 16:9 "screen" and its script reel on the right; stacks to one column on phones. */
+:root{
+  --bg:#eceff9; --surface:#ffffff; --sunk:#f4f5fc; --ink:#181c2a; --muted:#5b6178; --line:#e2e5f2;
+  --accent:#6c5ce0; --accent-ink:#ffffff; --spark:#8778e8; --danger:#c0392b;
+  --f-display:"Newsreader",Georgia,serif;
+  --f-body:"Inter","Noto Sans","Noto Sans Devanagari","Noto Sans Kannada","Noto Sans Tamil","Noto Sans Telugu","Noto Sans Malayalam","Noto Sans Bengali","Noto Sans Gujarati",system-ui,sans-serif;
+  --f-mono:"JetBrains Mono",ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#161b29; --surface:#252c40; --sunk:#1c2233; --ink:#eef0fb; --muted:#a3a9c2; --line:#343c55;
+  --accent:#8778e8; --accent-ink:#ffffff; --spark:#a99df0; --danger:#ef8a80; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#161b29; --surface:#252c40; --sunk:#1c2233; --ink:#eef0fb; --muted:#a3a9c2; --line:#343c55;
+  --accent:#8778e8; --accent-ink:#ffffff; --spark:#a99df0; --danger:#ef8a80; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.5;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 40px}
+.wrap{max-width:1240px;margin:0 auto;display:grid;gap:20px}
+header{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+h1{font-family:var(--f-display);font-weight:800;font-size:clamp(26px,4vw,34px);letter-spacing:-.02em;margin:0}
+h1 span{color:var(--accent)}
+header p{margin:0;color:var(--muted);max-width:60ch}
+.grid{display:grid;grid-template-columns:320px minmax(0,1fr);gap:20px;align-items:start}
+@media (max-width:860px){.grid{grid-template-columns:1fr}}
+.rail{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px;display:grid;gap:16px}
+.label{font-family:var(--f-mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:6px}
+.drop{border:1.5px dashed var(--line);border-radius:12px;padding:20px 14px;text-align:center;cursor:pointer;background:var(--sunk);transition:border-color .15s,background .15s}
+.drop:hover,.drop.over{border-color:var(--accent)}
+.drop strong{display:block;font-family:var(--f-display);font-size:18px}
+.drop small{color:var(--muted)}
+.file{font-size:13px;color:var(--accent);word-break:break-all;margin-top:6px}
+select,textarea,input[type=text],input[type=password]{width:100%;font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+select:focus-visible,textarea:focus-visible,input:focus-visible,button:focus-visible,.drop:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{flex:1;border:0;background:var(--surface);color:var(--ink);font:inherit;font-size:13px;padding:8px 4px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);font-weight:600}
+.btn{border:0;border-radius:10px;padding:11px 16px;font:inherit;font-weight:700;cursor:pointer;background:var(--accent);color:var(--accent-ink);display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line);font-weight:600}
+.status{font-size:13px;color:var(--muted);min-height:1.5em}
+.status.err{color:var(--danger)}
+.steps{list-style:none;margin:0;padding:0;display:grid;gap:4px;font-size:13px}
+.steps li{display:flex;gap:8px;align-items:center;color:var(--muted)}
+.steps li::before{content:"";width:8px;height:8px;border-radius:50%;border:1.5px solid var(--line);flex:none}
+.steps li.on{color:var(--ink)} .steps li.on::before{border-color:var(--spark);background:var(--spark);animation:pulse 1s infinite alternate}
+.steps li.done{color:var(--ink)} .steps li.done::before{background:var(--accent);border-color:var(--accent)}
+@keyframes pulse{to{opacity:.35}}
+.stage{display:grid;gap:12px;min-width:0}
+.screen{position:relative;background:#f4f5fc;border-radius:14px;overflow:hidden;aspect-ratio:16/9;max-width:100%;box-shadow:0 10px 30px -18px rgba(0,0,0,.5)}
+.screen canvas{width:100%;height:100%;display:block}
+.tag{position:absolute;top:10px;left:50%;transform:translateX(-50%);font-family:var(--f-mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;background:var(--spark);color:#ffffff;padding:3px 8px;border-radius:4px}
+.controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.controls .btn{padding:9px 14px}
+.dots{display:flex;gap:4px;flex:1;min-width:120px}
+.dots button{flex:1;height:6px;border:0;border-radius:3px;background:var(--line);cursor:pointer;padding:0}
+.dots button.cur{background:var(--accent)}
+.dots button.past{background:color-mix(in srgb,var(--accent) 45%,var(--line))}
+.time{font-family:var(--f-mono);font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.export{display:flex;gap:10px;flex-wrap:wrap;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.export p{margin:0;font-size:13px;color:var(--muted);flex:1;min-width:200px}
+.bar{height:6px;background:var(--sunk);border-radius:3px;overflow:hidden;flex-basis:100%}
+.bar i{display:block;height:100%;width:0;background:var(--spark);transition:width .2s}
+.script h2{font-family:var(--f-display);font-size:20px;margin:6px 0 10px}
+.cards{display:grid;gap:10px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:grid;gap:8px;min-width:0}
+.card.cur{border-color:var(--accent);box-shadow:inset 3px 0 0 var(--accent)}
+.card .top{display:flex;gap:10px;align-items:center}
+.card .num{font-family:var(--f-mono);font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.card .kind{font-family:var(--f-mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--spark)}
+.card .iconsel{width:auto;max-width:170px;font-size:13px;padding:5px 8px;margin-left:auto}
+.card .jump{font-size:12px;padding:5px 10px}
+.card textarea{resize:vertical;min-height:64px;font-size:14px}
+.card .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+@media (max-width:560px){.card .two{grid-template-columns:1fr}}
+.note{font-size:12px;color:var(--muted)}
+#exportNote.warn{color:var(--danger);font-weight:600}
+.helper{display:flex;gap:8px;align-items:flex-start;font-size:13px;background:var(--sunk);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.helper .dot{width:9px;height:9px;border-radius:50%;background:var(--muted);flex:none;margin-top:5px}
+.helper.on .dot{background:#22a06b}
+.more{margin-top:8px;font-size:13px}.more summary{cursor:pointer;color:var(--muted)}
+.row-inline{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}
+.row-inline .btn{padding:6px 10px;font-size:13px;font-weight:600}
+.row-inline .note{flex:1;min-width:140px}
+@media (prefers-reduced-motion:reduce){.steps li.on::before{animation:none}}
+</style>
+</head>
+<body>
+
+
+<div class="wrap">
+  <header>
+    <h1>Page<span>Reel</span></h1>
+    <p>Upload a PDF. PageReel reads it, writes a teacher-style script in your language, and turns it into an animated, narrated explainer you can download.</p>
+  </header>
+
+  <div class="grid">
+    <aside class="rail">
+      <div>
+        <span class="label">1 · Your PDF</span>
+        <div class="drop" id="drop" tabindex="0" role="button" aria-label="Choose a PDF file">
+          <strong>Drop a PDF here</strong>
+          <small>or tap to choose · notes, chapters, reports</small>
+          <div class="file" id="fileName"></div>
+        </div>
+        <input type="file" id="fileInput" accept="application/pdf,.pdf" hidden>
+      </div>
+
+      <div>
+        <label class="label" for="lang">2 · Narration language</label>
+        <select id="lang"></select>
+      </div>
+
+      <div>
+        <span class="label">3 · Video length</span>
+        <div class="seg" id="lenSeg">
+          <button type="button" data-n="5" aria-pressed="false">Short ~1m</button>
+          <button type="button" data-n="8" aria-pressed="true">Medium ~2m</button>
+          <button type="button" data-n="12" aria-pressed="false">Long ~4m</button>
+        </div>
+      </div>
+
+      <div class="row2">
+        <div>
+          <label class="label" for="look">Look</label>
+          <select id="look">
+            <option value="sattva">Sattva Jnana</option>
+            <option value="sattvaDark">Sattva Jnana dark</option>
+            <option value="paper">Paper</option>
+          </select>
+        </div>
+        <div>
+          <label class="label" for="voice">Voice</label>
+          <select id="voice"><option value="">Auto</option></select>
+        </div>
+      </div>
+
+      <div id="keyBox" hidden>
+        <label class="label" for="apiKey">Anthropic API key</label>
+        <input type="password" id="apiKey" placeholder="sk-ant-…" autocomplete="off">
+        <p class="note" style="margin:6px 0 0">Needed to write scripts when PageReel runs outside Claude. It stays in this browser only. Get a key at console.anthropic.com.</p>
+      </div>
+      <div>
+        <span class="label">Free natural voices</span>
+        <div class="helper" id="helperBox"><span class="dot" id="helperDot"></span><span id="eStatus">Looking for the PageReel Voice helper…</span></div>
+        <div class="row-inline"><button class="btn ghost" id="testVoice" type="button">▶ Test voice</button><span class="note" id="gStatus"></span></div>
+        <details class="more">
+          <summary>Use Google voices instead</summary>
+          <label class="label" for="gKey" style="margin-top:8px">Google Cloud key</label>
+          <input type="password" id="gKey" placeholder="AIza…" autocomplete="off">
+        </details>
+      </div>
+      <button class="btn" id="genBtn" disabled>Make my video</button>
+      <ol class="steps" id="steps">
+        <li data-s="read">Read the PDF</li>
+        <li data-s="write">Write the script</li>
+        <li data-s="ready">Video ready to play</li>
+      </ol>
+      <div class="status" id="status" role="status"></div>
+    </aside>
+
+    <main class="stage">
+      <div class="screen">
+        <canvas id="cv" width="1280" height="720" aria-label="Video preview"></canvas>
+        <span class="tag" id="exampleTag">Example video</span>
+      </div>
+      <div class="controls">
+        <button class="btn ghost" id="prevBtn" aria-label="Previous scene">◀</button>
+        <button class="btn" id="playBtn">▶ Play with voice</button>
+        <button class="btn ghost" id="nextBtn" aria-label="Next scene">▶▶</button>
+        <div class="dots" id="dots"></div>
+        <span class="time" id="time">0:00</span>
+        <button class="btn ghost" id="muteBtn" aria-pressed="false">Voice on</button>
+      </div>
+      <div class="export">
+        <p id="exportNote">Create an MP4 of the animated video with narration and captions, then save it to your device.</p>
+        <button class="btn" id="dlBtn">Create video file</button>
+        <button class="btn" id="saveBtn" hidden>Save video</button>
+        <button class="btn ghost" id="scriptBtn">Save script</button>
+        <div class="bar" id="bar" hidden><i id="barFill"></i></div>
+      </div>
+
+      <section class="script">
+        <h2 id="scriptTitle">Script</h2>
+        <p class="note">Edit any heading, point or narration line below. The preview updates as you type.</p>
+        <div class="cards" id="cards"></div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<script>
+(() => {
+const $ = id => document.getElementById(id);
+const W = 1280, H = 720, M = 96;
+
+const LANGS = [
+  ["English (India)","en-IN"],["Hindi","hi-IN"],["Kannada","kn-IN"],["Tamil","ta-IN"],["Telugu","te-IN"],
+  ["Malayalam","ml-IN"],["Marathi","mr-IN"],["Bengali","bn-IN"],["Gujarati","gu-IN"],
+  ["Spanish","es-ES"],["French","fr-FR"],["German","de-DE"]
+];
+LANGS.forEach(([n,c]) => { const o=document.createElement('option'); o.value=c; o.textContent=n; $('lang').appendChild(o); });
+
+const LOOKS = {
+  sattva:    {bg1:"#f7f8fd", bg2:"#e8ebf8", ink:"#181c2a", soft:"rgba(91,97,120,.95)", chrome:"#6c5ce0", acc:"#6c5ce0", acc2:"#252c40", disk:"rgba(108,92,224,.10)", blob:"rgba(135,120,232,.12)", deco:"rgba(108,92,224,.12)", cap:"rgba(22,27,41,.92)", capInk:"#ffffff", box:"rgba(255,255,255,.88)", fd:'"Newsreader",Georgia,serif', fb:'"Inter"'},
+  sattvaDark:{bg1:"#252c40", bg2:"#161b29", ink:"#eef0fb", soft:"rgba(198,203,221,.85)", chrome:"#a99df0", acc:"#a99df0", acc2:"#c6cbdd", disk:"rgba(135,120,232,.16)", blob:"rgba(135,120,232,.14)", deco:"rgba(198,203,221,.10)", cap:"rgba(108,92,224,.92)", capInk:"#ffffff", box:"rgba(255,255,255,.06)", fd:'"Newsreader",Georgia,serif', fb:'"Inter"'},
+  paper:     {bg1:"#f5f1e6", bg2:"#ebe4d2", ink:"#1f2a2a", soft:"rgba(31,42,42,.70)", acc:"#c2410c", acc2:"#3b3f5c", disk:"rgba(59,63,92,.10)", blob:"rgba(194,65,12,.07)", deco:"rgba(31,42,42,.09)", cap:"rgba(31,42,42,.86)", capInk:"#ffffff", box:"rgba(255,255,255,.6)"}
+};
+const NOTO='"Noto Sans","Noto Sans Devanagari","Noto Sans Kannada","Noto Sans Tamil","Noto Sans Telugu","Noto Sans Malayalam","Noto Sans Bengali","Noto Sans Gujarati",sans-serif';
+let FONT_D = '"Bricolage Grotesque","Noto Sans","Noto Sans Devanagari","Noto Sans Kannada","Noto Sans Tamil","Noto Sans Telugu","Noto Sans Malayalam","Noto Sans Bengali","Noto Sans Gujarati",sans-serif';
+let FONT_B = '"Noto Sans","Noto Sans Devanagari","Noto Sans Kannada","Noto Sans Tamil","Noto Sans Telugu","Noto Sans Malayalam","Noto Sans Bengali","Noto Sans Gujarati",sans-serif';
+const FONT_M = '"JetBrains Mono",monospace';
+
+/* ---------- Icon library: 24×24 stroke drawings, each with its own motion ---------- */
+function gearPath(){
+  let d=""; const n=8;
+  for (let k=0;k<n;k++){ const a=k*2*Math.PI/n;
+    [[a-0.30,7],[a-0.17,9.6],[a+0.17,9.6],[a+0.30,7]].forEach(([ang,r],j)=>{
+      d += (k===0&&j===0?"M":"L") + (12+r*Math.cos(ang)).toFixed(2)+" "+(12+r*Math.sin(ang)).toFixed(2)+" "; }); }
+  return d+"Z";
+}
+const C = (cx,cy,r) => `M${cx-r} ${cy}a${r} ${r} 0 1 0 ${2*r} 0a${r} ${r} 0 1 0 ${-2*r} 0`;
+const ICONS = {
+  sun:{m:"spin",fx:"glow",p:[C(12,12,4),"M12 2v2.5M12 19.5V22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M2 12h2.5M19.5 12H22M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"]},
+  leaf:{m:"sway",p:["M5 19c0-8 5-14 15-15c0 10-6 15-14 15z","M5 19l9-9"]},
+  plant:{m:"sway",p:["M12 21v-9","M12 12c0-4-3-6-7-6c0 4 3 6 7 6z","M12 14c0-4 3-6 7-6c0 4-3 6-7 6z","M7 21h10"]},
+  tree:{m:"sway",p:["M12 22v-6","M12 2l6 8h-3l4 6H5l4-6H6z"]},
+  water:{m:"bob",fx:"ripple",p:["M12 3c3 4 6 7.5 6 11a6 6 0 0 1-12 0c0-3.5 3-7 6-11z","M9 14a3 3 0 0 0 3 3"]},
+  cloud:{m:"float",p:["M7 18a4 4 0 0 1-.5-8a6 6 0 0 1 11.5 1.5a3.5 3.5 0 0 1 0 6.5z"]},
+  rain:{m:"float",fx:"rain",p:["M7 15a4 4 0 0 1-.5-8a6 6 0 0 1 11.5 1.5a3.5 3.5 0 0 1 0 6.5z"]},
+  fire:{m:"flicker",fx:"glow",p:["M12 22c4 0 7-3 7-7c0-4-3-6-4-10c-2 2-3 4-3 6c-1-1-2-2-2-4c-2 2-5 5-5 8c0 4 3 7 7 7z","M12 22c-2 0-3-1.5-3-3.5c0-2 1.5-3 3-5c1.5 2 3 3 3 5c0 2-1 3.5-3 3.5z"]},
+  bolt:{m:"flash",fx:"glow",p:["M13 2L4 14h7l-1 8l9-12h-7z"]},
+  atom:{m:"none",p:[C(12,12,1.2),{d:"M2 12a10 4 0 1 0 20 0a10 4 0 1 0-20 0",spin:0.8},{d:"M2 12a10 4 0 1 0 20 0a10 4 0 1 0-20 0",rot:1.05,spin:0.8},{d:"M2 12a10 4 0 1 0 20 0a10 4 0 1 0-20 0",rot:2.1,spin:0.8}]},
+  flask:{m:"bob",fx:"bubbles",p:["M9 3h6","M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3","M7 15h10"]},
+  dna:{m:"sway",p:["M7 2c0 5 10 5 10 10s-10 5-10 10","M17 2c0 5-10 5-10 10s10 5 10 10","M9 5h6M9 19h6M10 9.5h4M10 14.5h4"]},
+  gear:{m:"spin",p:[gearPath(),C(12,12,3)]},
+  idea:{m:"pulse",fx:"glow",p:["M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z","M9 18.5h6","M10 21h4"]},
+  book:{m:"float",p:["M2 5c3-1 7-1 10 1c3-2 7-2 10-1v14c-3-1-7-1-10 1c-3-2-7-2-10-1z","M12 6v14"]},
+  school:{m:"bob",p:["M2 9l10-5l10 5l-10 5z","M6 11v5c3 2 9 2 12 0v-5","M22 9v6"]},
+  pencil:{m:"write",p:["M4 20l1-5L16 4l4 4L9 19z","M14 6l4 4","M4 20l5-1"]},
+  heart:{m:"beat",p:["M12 20s-8-5-8-11a4.5 4.5 0 0 1 8-2.5A4.5 4.5 0 0 1 20 9c0 6-8 11-8 11z"]},
+  health:{m:"pulse",p:["M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"]},
+  person:{m:"bob",p:[C(12,8,4),"M4 21c0-4 4-7 8-7s8 3 8 7"]},
+  people:{m:"bob",p:[C(9,7.5,3.5),"M2 20c0-3.5 3-6 7-6s7 2.5 7 6","M16 4.5a3.5 3.5 0 0 1 0 6.5","M18 14c2.5.5 4 3 4 6"]},
+  globe:{m:"tilt",p:[C(12,12,9),"M3 12h18",{d:"M12 3c3 3 3 15 0 18c-3-3-3-15 0-18z"},"M5 7h14M5 17h14"]},
+  location:{m:"bounce",p:["M12 22s7-7 7-12a7 7 0 0 0-14 0c0 5 7 12 7 12z",C(12,10,2.5)]},
+  clock:{m:"none",p:[C(12,12,9),{d:"M12 12V6.5",spin:0.35},{d:"M12 12h4",spin:4}]},
+  calendar:{m:"pop",p:["M4 6h16v15H4z","M4 10h16","M8 3v4M16 3v4","M8 14h2M12 14h2M16 14h.5M8 17.5h2M12 17.5h2"]},
+  money:{m:"flip",p:[C(12,12,9),"M8.5 7h7M8.5 10h7","M9.5 7c4 0 4 6 0 6h-1l6 5"]},
+  chart:{m:"none",loop:true,p:[{d:"M3 21h18",w:1.6},{d:"M6.5 21v-6",w:3},{d:"M11 21v-10",w:3},{d:"M15.5 21v-7",w:3},{d:"M20 21v-14",w:3}]},
+  growth:{m:"none",loop:true,p:["M3 20h18","M3 17l5-5l4 4l8-8","M15 8h5v5"]},
+  target:{m:"pulse",p:[C(12,12,9),C(12,12,5),C(12,12,1.2),"M12 12l8-8","M17 4h3v3"]},
+  rocket:{m:"float",fx:"flame",p:["M12 2c4 3 5 8 4 13H8C7 10 8 5 12 2z","M8 15l-3 3l3 1","M16 15l3 3l-3 1",C(12,8,1.6)]},
+  shield:{m:"pulse",p:["M12 3l8 3v6c0 5-3.5 8-8 9c-4.5-1-8-4-8-9V6z","M8.5 12l2.5 2.5l4.5-5"]},
+  lock:{m:"shake",p:["M5 11h14v10H5z","M8 11V7a4 4 0 0 1 8 0v4","M12 15v2.5"]},
+  key:{m:"tilt",p:[C(7.5,12,4.5),"M12 12h9","M18 12v3M21 12v2.5"]},
+  check:{m:"pop",p:[C(12,12,9),"M8 12.5l3 3l5-6"]},
+  warning:{m:"shake",p:["M12 3l10 18H2z","M12 10v5","M12 18v.01"]},
+  question:{m:"bob",p:[C(12,12,9),"M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6","M12 17.5v.01"]},
+  chat:{m:"bob",p:["M4 5h16v11H9l-5 4z","M8 9h8M8 12h5"]},
+  phone:{m:"shake",p:["M7 2h10v20H7z","M11 18.5h2"]},
+  computer:{m:"bob",p:["M3 4h18v12H3z","M8 21h8M12 16v5","M7 8h6M7 11h9"]},
+  code:{m:"pulse",p:["M8 7l-5 5l5 5","M16 7l5 5l-5 5","M14 4l-4 16"]},
+  internet:{m:"none",fx:"waves",p:["M2 9a15 15 0 0 1 20 0","M5 12.5a10 10 0 0 1 14 0","M8.5 16a5 5 0 0 1 7 0","M12 19.5v.01"]},
+  battery:{m:"none",loop:true,p:["M3 7h16v10H3z","M21 10v4",{d:"M6.5 10v4",w:2.6},{d:"M10.5 10v4",w:2.6},{d:"M14.5 10v4",w:2.6}]},
+  car:{m:"drive",p:["M3 16v-4l2-5h14l2 5v4z","M3 12h18",C(7,18,1.5),C(17,18,1.5)]},
+  home:{m:"pop",p:["M3 11l9-8l9 8","M5 9.5V21h14V9.5","M10 21v-6h4v6"]},
+  factory:{m:"none",fx:"smoke",p:["M2 21V10l6 4V10l6 4V6h5v15z","M2 21h20"]},
+  truck:{m:"drive",p:["M2 6h12v10H2z","M14 10h4l4 4v2h-8",C(6,18,2),C(18,18,2)]},
+  cart:{m:"drive",p:["M2 3h3l3 12h11l2-8H6.5",C(9,19,1.5),C(18,19,1.5)]},
+  magnet:{m:"pulse",p:["M5 3h4v9a3 3 0 0 0 6 0V3h4v9a7 7 0 0 1-14 0z","M5 7h4M15 7h4"]},
+  eye:{m:"blink",p:["M2 12s4-7 10-7s10 7 10 7s-4 7-10 7S2 12 2 12z",C(12,12,3)]},
+  star:{m:"twinkle",fx:"glow",p:["M12 2.5l2.9 6l6.6.9l-4.8 4.6l1.2 6.5L12 17.4l-5.9 3.1l1.2-6.5L2.5 9.4l6.6-.9z"]},
+  flag:{m:"wave",p:["M5 21V3","M5 4h13l-3 4l3 4H5"]},
+  trophy:{m:"bounce",fx:"glow",p:["M7 4h10v5a5 5 0 0 1-10 0z","M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4","M12 14v4M8 21h8M9 18h6"]},
+  law:{m:"tilt",p:["M12 3v18M7 21h10","M4 7h16","M4 7l-2.5 6a2.5 2.5 0 0 0 5 0z","M20 7l-2.5 6a2.5 2.5 0 0 0 5 0z"]},
+  document:{m:"pop",p:["M6 2h8l5 5v15H6z","M14 2v5h5","M9 12h7M9 15h7M9 18h4"]},
+  search:{m:"scan",p:[C(10.5,10.5,6.5),"M15.5 15.5L21 21"]},
+  cycle:{m:"spin",p:["M20 12a8 8 0 0 1-14 5.3","M4 12a8 8 0 0 1 14-5.3","M18 3v4h-4","M6 21v-4h4"]},
+  mountain:{m:"bob",p:["M2 20l7-12l4 6l3-4l6 10z","M7.3 11l1.7 1.5l1.6-1.6"]},
+  food:{m:"sway",p:["M12 7c-2-2-7-2-7 4c0 5 3 10 7 9c4 1 7-4 7-9c0-6-5-6-7-4z","M12 7c0-2 1-4 3-4"]},
+  brain:{m:"pulse",fx:"glow",p:["M12 5a3 3 0 0 0-5.5-1A3 3 0 0 0 4 8a3 3 0 0 0-1 5a3 3 0 0 0 3 5a3 3 0 0 0 6 1z","M12 5a3 3 0 0 1 5.5-1A3 3 0 0 1 20 8a3 3 0 0 1 1 5a3 3 0 0 1-3 5a3 3 0 0 1-6 1z","M12 5v14"]},
+  music:{m:"bob",p:["M9 18V5l11-2v13",C(6.5,18,2.5),C(17.5,16,2.5)]},
+  handshake:{m:"pulse",p:["M2 11l4-4l4 2l4-2l4 2l4 2","M6 7v6l5 5a1.5 1.5 0 0 0 2-2","M12 16l2 2a1.5 1.5 0 0 0 2-2l-3-3","M16 16l1 1a1.5 1.5 0 0 0 2-2l-4-4"]},
+  plane:{m:"float",p:["M2 13l20-8l-6 16l-4-7z","M12 14l10-9"]},
+  time:{m:"none",p:["M6 2h12M6 22h12","M7 2c0 6 10 6 10 10s-10 4-10 10","M17 2c0 6-10 6-10 10s10 4 10 10"]}
+};
+const ICON_NAMES = Object.keys(ICONS);
+const ALIAS = {bulb:"idea",lightbulb:"idea",energy:"bolt",electricity:"bolt",power:"bolt",earth:"globe",world:"globe",planet:"globe",drop:"water",ocean:"water",weather:"cloud",science:"flask",chemistry:"flask",lab:"flask",biology:"dna",genetics:"dna",settings:"gear",machine:"gear",process:"gear",education:"school",graduation:"school",study:"book",learn:"book",history:"book",write:"pencil",love:"heart",medicine:"health",medical:"health",hospital:"health",user:"person",team:"people",group:"people",community:"people",society:"people",map:"location",place:"location",schedule:"calendar",date:"calendar",coin:"money",finance:"money",economy:"money",rupee:"money",data:"chart",statistics:"chart",graph:"chart",increase:"growth",trend:"growth",goal:"target",aim:"target",space:"rocket",launch:"rocket",security:"shield",safety:"shield",protect:"shield",secret:"lock",success:"check",done:"check",danger:"warning",risk:"warning",problem:"warning",help:"question",communication:"chat",talk:"chat",mobile:"phone",technology:"computer",software:"code",programming:"code",wifi:"internet",network:"internet",transport:"car",vehicle:"car",house:"home",industry:"factory",pollution:"factory",delivery:"truck",shopping:"cart",trade:"cart",market:"cart",vision:"eye",see:"eye",award:"trophy",win:"trophy",justice:"law",court:"law",balance:"law",rule:"law",paper:"document",report:"document",research:"search",find:"search",recycle:"cycle",loop:"cycle",nature:"tree",forest:"tree",environment:"leaf",agriculture:"plant",farming:"plant",growth_plant:"plant",nutrition:"food",fruit:"food",mind:"brain",think:"brain",psychology:"brain",cooperation:"handshake",deal:"handshake",partnership:"handshake",travel:"plane",flight:"plane",hourglass:"time",duration:"time",heat:"fire",temperature:"fire",light:"sun",solar:"sun",star_icon:"star",important:"star",nation:"flag",country:"flag"};
+const GUESS = [
+  [/plant|leaf|photosynth|chlorophyll|crop|seed|agri/i,"plant"],[/tree|forest/i,"tree"],[/sun|solar|light/i,"sun"],[/water|rain|river|ocean|liquid/i,"water"],
+  [/cloud|weather|climate|air/i,"cloud"],[/fire|heat|burn|temperature/i,"fire"],[/electric|energy|power|current|voltage/i,"bolt"],[/atom|electron|nucle|particle/i,"atom"],
+  [/chemi|reaction|acid|lab|experiment/i,"flask"],[/dna|gene|cell|biolog/i,"dna"],[/machine|engine|mechan|process|system/i,"gear"],[/idea|innovat|creat|invent/i,"idea"],
+  [/book|read|history|story|chapter/i,"book"],[/school|student|educat|exam|teach/i,"school"],[/heart|love|blood/i,"heart"],[/health|disease|medic|doctor|hospital/i,"health"],
+  [/people|team|society|population|community|group/i,"people"],[/person|human|individual/i,"person"],[/world|global|earth|country|planet/i,"globe"],[/time|year|period|era|date|history/i,"clock"],
+  [/money|cost|price|econom|financ|bank|rupee|income|tax/i,"money"],[/data|statistic|percent|graph|survey/i,"chart"],[/grow|increase|rise|profit|improve/i,"growth"],[/goal|aim|target|objective/i,"target"],
+  [/space|rocket|launch|satellite/i,"rocket"],[/secur|safe|protect|defen/i,"shield"],[/risk|danger|warn|problem|challenge/i,"warning"],[/question|why|what|how/i,"question"],
+  [/communic|talk|language|speech|message/i,"chat"],[/computer|digital|technolog|software/i,"computer"],[/code|program|algorithm/i,"code"],[/internet|network|online|web/i,"internet"],
+  [/car|transport|vehicle|road/i,"car"],[/factory|industr|manufact|pollut/i,"factory"],[/trade|market|shop|buy|sell/i,"cart"],[/law|justice|court|right|rule|constitution/i,"law"],
+  [/document|report|paper|record/i,"document"],[/research|search|find|investig/i,"search"],[/cycle|recycl|repeat/i,"cycle"],[/food|nutri|diet|eat/i,"food"],[/brain|mind|think|memory|psycholog/i,"brain"],
+  [/win|award|success|achiev/i,"trophy"],[/result|complete|recap|summary/i,"check"]
+];
+function guessIcon(text, i){ for (const [re,n] of GUESS) if (re.test(text||"")) return n; return ["idea","star","target","book","check"][(i||0)%5]; }
+function normIcon(name, text, i){ const k=String(name||"").toLowerCase().trim().replace(/\s+/g,"_"); if (ICONS[k]) return k; if (ALIAS[k]) return ALIAS[k]; return guessIcon(text||k, i); }
+
+const PATHS = {};
+(function prepIcons(){
+  const NS="http://www.w3.org/2000/svg", svg=document.createElementNS(NS,"svg");
+  svg.setAttribute("aria-hidden","true"); svg.style.cssText="position:absolute;width:0;height:0;overflow:hidden"; document.body.appendChild(svg);
+  for (const [k,def] of Object.entries(ICONS)){
+    PATHS[k]=def.p.map(e=>{ const o=typeof e==="string"?{d:e}:e; const pe=document.createElementNS(NS,"path"); pe.setAttribute("d",o.d); svg.appendChild(pe);
+      let len=60; try{ len=pe.getTotalLength()||60; }catch(err){} return {...o, p2d:new Path2D(o.d), len:len+1}; });
+  }
+  svg.remove();
+})();
+
+/* ---------- Easing + text helpers ---------- */
+const words = s => (s||"").trim().split(/\s+/).filter(Boolean).length;
+const baseDur = s => Math.max(6, words(s.narration)/2.3 + 1.6);
+const estDur = s => { const a=sceneAudio(s); return a ? Math.max(4, a.duration+LEAD+1.0) : baseDur(s); };
+const clamp = (x,a=0,b=1) => Math.min(b, Math.max(a, x));
+const ease = x => 1 - Math.pow(1 - clamp(x), 3);
+const back = x => { x=clamp(x); const c1=1.70158, c3=c1+1; return 1 + c3*Math.pow(x-1,3) + c1*Math.pow(x-1,2); };
+const sentences = t => (t||"").match(/[^.!?।॥]+[.!?।॥]*\s*/g) || [t||""];
+function wrap(ctx, text, maxW){
+  const out=[]; let line="";
+  for (const w of String(text||"").split(/\s+/).filter(Boolean)){
+    const test = line ? line+" "+w : w;
+    if (ctx.measureText(test).width <= maxW){ line=test; continue; }
+    if (line) out.push(line);
+    if (ctx.measureText(w).width > maxW){ let part=""; for (const ch of w){ if (ctx.measureText(part+ch).width>maxW){ out.push(part); part=ch; } else part+=ch; } line=part; }
+    else line=w;
+  }
+  if (line) out.push(line);
+  return out;
+}
+function fitText(ctx, text, maxW, size, minSize, maxLines, weight, family){
+  let s=size, lines;
+  while (true){ ctx.font=`${weight} ${s}px ${family}`; lines=wrap(ctx,text,maxW); if (lines.length<=maxLines || s<=minSize) break; s-=2; }
+  return {lines:lines.slice(0,maxLines), size:s};
+}
+function drawLines(ctx, lines, x, y, lh){ lines.forEach((l,i)=>ctx.fillText(l,x,y+i*lh)); return y+lines.length*lh; }
+function rr(ctx,x,y,w,h,r){ ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x,y,w,h,r); else ctx.rect(x,y,w,h); }
+function circle(ctx,x,y,r){ ctx.beginPath(); ctx.arc(x,y,Math.max(0,r),0,Math.PI*2); }
+
+/* ---------- Drawing an animated icon ---------- */
+function drawIcon(ctx, name, x, y, size, t, appear, color, L){
+  const def=ICONS[name]||ICONS.idea, ps=PATHS[name]||PATHS.idea, k=size/24, live=clamp(appear*1.5);
+  ctx.save(); ctx.translate(x,y);
+  if (def.fx==="glow"){ const a=(0.22+0.12*Math.sin(t*3))*live; const g=ctx.createRadialGradient(0,0,0,0,0,size*0.85);
+    g.addColorStop(0,hexA(color,a)); g.addColorStop(1,hexA(color,0)); ctx.fillStyle=g; circle(ctx,0,0,size*0.85); ctx.fill(); }
+  const s=t;
+  switch(def.m){
+    case "spin": ctx.rotate(s*0.5); break;
+    case "sway": ctx.translate(0,size*0.45); ctx.rotate(Math.sin(s*1.8)*0.1); ctx.translate(0,-size*0.45); break;
+    case "bob": ctx.translate(0,Math.sin(s*2.2)*size*0.04); break;
+    case "float": ctx.translate(0,Math.sin(s*1.5)*size*0.07); ctx.rotate(Math.sin(s*1.1)*0.05); break;
+    case "bounce": ctx.translate(0,-Math.abs(Math.sin(s*2.6))*size*0.09); break;
+    case "beat": { const b=Math.pow(Math.max(0,Math.sin(s*5.2)),10); ctx.scale(1+0.14*b,1+0.14*b); break; }
+    case "pulse": { const p=1+0.06*Math.sin(s*3); ctx.scale(p,p); break; }
+    case "pop": { const p=1+0.05*Math.sin(s*2.4); ctx.scale(p,p); break; }
+    case "flip": ctx.scale(Math.cos(s*1.6),1); break;
+    case "shake": ctx.rotate((s%3)<0.6 ? Math.sin(s*38)*0.09 : 0); break;
+    case "twinkle": { const p=1+0.08*Math.sin(s*3.3); ctx.rotate(Math.sin(s*0.9)*0.25); ctx.scale(p,p); break; }
+    case "drive": ctx.translate(Math.sin(s*1.8)*size*0.07, -Math.abs(Math.sin(s*9))*size*0.015); break;
+    case "blink": { const ph=s%3.2; ctx.scale(1, ph<0.16 ? Math.max(0.08,Math.abs(1-ph/0.08)) : 1); break; }
+    case "tilt": ctx.rotate(Math.sin(s*1.4)*0.14); break;
+    case "flicker": ctx.translate(0,size*0.45); ctx.scale(1+0.04*Math.sin(s*9),1+0.08*Math.sin(s*7.3)); ctx.translate(0,-size*0.45); break;
+    case "flash": ctx.globalAlpha*=0.7+0.3*Math.abs(Math.sin(s*4)); break;
+    case "wave": ctx.transform(1,Math.sin(s*3)*0.07,0,1,0,0); break;
+    case "write": ctx.translate(Math.sin(s*3)*size*0.06, Math.cos(s*6)*size*0.02); break;
+    case "scan": ctx.translate(Math.sin(s*1.6)*size*0.08, Math.cos(s*1.1)*size*0.06); break;
+  }
+  ctx.scale(k,k); ctx.translate(-12,-12);
+  ctx.lineCap="round"; ctx.lineJoin="round"; ctx.strokeStyle=color;
+  let drawP = appear;
+  if (def.loop && appear>=1){ const ph=(s%4)/1.6; drawP = ph; }
+  ps.forEach((o,i)=>{
+    const pr = ease(clamp(drawP*1.4 - i*0.12));
+    if (pr<=0) return;
+    ctx.save();
+    if (o.rot || o.spin){ ctx.translate(12,12); ctx.rotate((o.rot||0) + (o.spin||0)*s); ctx.translate(-12,-12); }
+    ctx.lineWidth = o.w || 1.9;
+    ctx.setLineDash([o.len,o.len]); ctx.lineDashOffset = o.len*(1-pr);
+    ctx.stroke(o.p2d); ctx.restore();
+  });
+  ctx.setLineDash([]);
+  // icon extras
+  if (live>0.5){
+    ctx.fillStyle=color; ctx.strokeStyle=color; ctx.lineWidth=1.4;
+    if (def.fx==="flame"){ const f=0.7+0.3*Math.sin(s*14); ctx.fillStyle=L?L.acc:color; ctx.beginPath(); ctx.moveTo(10,16); ctx.lineTo(12,16+5*f); ctx.lineTo(14,16); ctx.fill(); }
+    if (def.fx==="ripple"){ for (let j=0;j<2;j++){ const ph=((s*0.6)+j*0.5)%1; ctx.globalAlpha=(1-ph)*0.8; ctx.beginPath(); ctx.ellipse(12,22.5,2+ph*9,0.6+ph*1.8,0,0,Math.PI*2); ctx.stroke(); } ctx.globalAlpha=1; }
+    if (def.fx==="rain"){ for (let j=0;j<4;j++){ const ph=((s*1.2)+j*0.27)%1; ctx.globalAlpha=1-ph; const x0=8+j*2.7; ctx.beginPath(); ctx.moveTo(x0,16+ph*6); ctx.lineTo(x0-0.6,17.5+ph*6); ctx.stroke(); } ctx.globalAlpha=1; }
+    if (def.fx==="bubbles"){ for (let j=0;j<3;j++){ const ph=((s*0.7)+j*0.33)%1; ctx.globalAlpha=1-ph; circle(ctx,10+j*2,17-ph*9,0.7+j*0.2); ctx.stroke(); } ctx.globalAlpha=1; }
+    if (def.fx==="smoke"){ for (let j=0;j<3;j++){ const ph=((s*0.5)+j*0.33)%1; ctx.globalAlpha=(1-ph)*0.9; circle(ctx,17.5+Math.sin(ph*6)*1.2,5-ph*7,0.8+ph*1.8); ctx.stroke(); } ctx.globalAlpha=1; }
+    if (def.fx==="waves"){ /* signal rings light up in turn */ const k2=Math.floor(s*2.5)%4; ps.forEach((o,i)=>{ if (i===3-k2){ ctx.lineWidth=2.6; ctx.stroke(o.p2d);} }); }
+  }
+  ctx.restore();
+}
+function hexA(hex, a){ if (!hex.startsWith("#")) return hex; const n=parseInt(hex.slice(1),16); return `rgba(${n>>16&255},${n>>8&255},${n&255},${a})`; }
+
+/* Big animated "hero" graphic: icon on a disc with ripples, a turning orbit and sparks */
+function hero(ctx, name, cx, cy, R, t, L, orbitIcons){
+  const pop=back((t-0.25)/0.7);
+  ctx.save();
+  for (let j=0;j<2;j++){ const ph=((t*0.4)+j*0.5)%1; ctx.globalAlpha=(1-ph)*0.35*clamp(pop); ctx.strokeStyle=L.acc2; ctx.lineWidth=2; circle(ctx,cx,cy,R*(1+ph*0.45)); ctx.stroke(); }
+  ctx.globalAlpha=1; ctx.fillStyle=L.disk; circle(ctx,cx,cy,R*pop); ctx.fill();
+  ctx.strokeStyle=L.acc2; ctx.globalAlpha=0.55; ctx.lineWidth=2; circle(ctx,cx,cy,R*pop); ctx.stroke();
+  ctx.globalAlpha=0.6*clamp(pop); ctx.setLineDash([4,16]); ctx.lineDashOffset=-t*25; ctx.lineWidth=2.5; circle(ctx,cx,cy,R*1.2*pop); ctx.stroke(); ctx.setLineDash([]);
+  ctx.globalAlpha=clamp(pop);
+  for (let j=0;j<3;j++){ const a=t*0.7+j*2.094; ctx.fillStyle=j===0?L.acc:L.acc2; circle(ctx,cx+Math.cos(a)*R*1.2,cy+Math.sin(a)*R*1.2,j===0?7:5); ctx.fill(); }
+  if (orbitIcons && orbitIcons.length){
+    orbitIcons.forEach((ic,j)=>{ const a=-t*0.25+j*(Math.PI*2/orbitIcons.length)-Math.PI/2, ox=cx+Math.cos(a)*R*1.5, oy=cy+Math.sin(a)*R*1.5;
+      const p=back((t-0.9-j*0.25)/0.6); if (p<=0) return;
+      ctx.globalAlpha=1; ctx.fillStyle=L.bg2; circle(ctx,ox,oy,30*p); ctx.fill(); ctx.strokeStyle=L.acc2; ctx.lineWidth=2; ctx.stroke();
+      drawIcon(ctx, ic, ox, oy, 34*p, t+j, clamp((t-1-j*0.25)/0.8), L.acc2, L); });
+  }
+  ctx.restore();
+  drawIcon(ctx, name, cx, cy, R*1.05, t, clamp((t-0.45)/1.1), L.acc, L);
+}
+/* Small icon badge used beside points, steps and columns */
+function badge(ctx, name, x, y, r, t, appear, L, color){
+  const p=back(appear); if (p<=0) return;
+  ctx.save(); ctx.fillStyle=L.disk; circle(ctx,x,y,r*p); ctx.fill(); ctx.strokeStyle=color||L.acc2; ctx.lineWidth=2; ctx.globalAlpha=.8; ctx.stroke(); ctx.restore();
+  drawIcon(ctx, name, x, y, r*1.15*p, t, clamp(appear*1.2-0.15), color||L.acc, L);
+}
+/* Floating background shapes */
+function deco(ctx, idx, t, L){
+  let seed=(idx+1)*9301; const rnd=()=>{ seed=(seed*49297+233280)%233280; return seed/233280; };
+  ctx.save(); ctx.strokeStyle=L.deco; ctx.fillStyle=L.deco; ctx.lineWidth=2;
+  for (let i=0;i<14;i++){
+    const bx=rnd()*W, by=rnd()*H, sp=8+rnd()*14, sz=6+rnd()*12, kind=Math.floor(rnd()*4), rot=rnd()*6;
+    const x=(bx+Math.sin(t*0.3+i)*20+W)%W, y=((by-t*sp)%H+H)%H;
+    ctx.save(); ctx.translate(x,y); ctx.rotate(rot+t*0.3*(i%2?1:-1));
+    if (kind===0){ ctx.beginPath(); ctx.moveTo(-sz,0); ctx.lineTo(sz,0); ctx.moveTo(0,-sz); ctx.lineTo(0,sz); ctx.stroke(); }
+    else if (kind===1){ circle(ctx,0,0,sz); ctx.stroke(); }
+    else if (kind===2){ circle(ctx,0,0,sz*0.4); ctx.fill(); }
+    else { ctx.beginPath(); ctx.moveTo(0,-sz); ctx.lineTo(sz*0.9,sz*0.6); ctx.lineTo(-sz*0.9,sz*0.6); ctx.closePath(); ctx.stroke(); }
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+/* ---------- Example project (shown until the user makes their own) ---------- */
+let project = {
+  title: "Photosynthesis", lang: "en-IN", example: true,
+  scenes: [
+    {type:"title", icon:"plant", heading:"How plants make their own food", points:["Photosynthesis in two minutes"], narration:"Every leaf you see is a tiny food factory. In this video, we'll see how plants use sunlight, water and air to make their own food, and why that matters for all of us."},
+    {type:"definition", icon:"sun", heading:"The big idea", term:"Photosynthesis", definition:"The process by which green plants turn light energy into chemical energy stored in sugar.", narration:"Photosynthesis is the process plants use to turn light energy into chemical energy. That energy is stored in a sugar called glucose, which the plant uses to grow."},
+    {type:"compare", icon:"cycle", heading:"What goes in, what comes out", left:{title:"Inputs", icon:"cloud", points:["Carbon dioxide from air","Water from the roots","Sunlight"]}, right:{title:"Outputs", icon:"leaf", points:["Glucose for energy","Oxygen released to air"]}, narration:"The plant takes in carbon dioxide from the air and water from the soil. Using sunlight, it builds glucose and gives off oxygen, the same oxygen we breathe."},
+    {type:"steps", icon:"gear", heading:"Two stages, one factory", points:["Light reactions capture sunlight","Energy is stored as ATP","Calvin cycle builds glucose"], icons:["sun","battery","cycle"], narration:"It happens in stages. First, the light reactions capture sunlight. That energy is stored in molecules like ATP. Then the Calvin cycle uses it to build glucose from carbon dioxide."},
+    {type:"stat", icon:"globe", heading:"Why it matters", stat:{value:"50%", label:"of Earth's oxygen comes from ocean plankton"}, narration:"Photosynthesis is not just about land plants. Tiny plankton in the ocean produce around half of the oxygen on Earth."},
+    {type:"points", icon:"check", heading:"Recap", points:["Plants turn light into chemical energy","Inputs: CO₂, water, sunlight","Outputs: glucose and oxygen","Happens in chloroplasts"], icons:["sun","cloud","leaf","plant"], narration:"To recap: plants turn light into chemical energy. They use carbon dioxide, water and sunlight, and produce glucose and oxygen, all inside the chloroplasts."}
+  ]
+};
+
+/* ---------- Scene renderer ---------- */
+const HX = W - M - 175, HY = 330, HR = 130;     // hero graphic position
+const TW = W - 2*M - 440;                       // text column width beside the hero
+function drawScene(ctx, sc, idx, total, t, dur, look, caption){
+  const L = LOOKS[look] || LOOKS.sattva;
+  FONT_D = (L.fd||'"Bricolage Grotesque"') + ',' + NOTO; FONT_B = (L.fb||'"Noto Sans"') + ',' + NOTO;
+  const g = ctx.createLinearGradient(0,0,W,H); g.addColorStop(0,L.bg1); g.addColorStop(1,L.bg2);
+  ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+  const gt=t+idx*7;
+  for (let i=0;i<3;i++){ const cx=W*(0.2+0.3*i)+Math.sin(gt*0.15+i*2)*80, cy=H*(0.3+0.2*(i%2))+Math.cos(gt*0.12+i)*60, r=260+i*60;
+    const rg=ctx.createRadialGradient(cx,cy,0,cx,cy,r); rg.addColorStop(0,L.blob); rg.addColorStop(1,"rgba(0,0,0,0)"); ctx.fillStyle=rg; ctx.fillRect(0,0,W,H); }
+  deco(ctx, idx, t, L);
+
+  ctx.textBaseline="alphabetic"; ctx.textAlign="left";
+  ctx.font=`500 18px ${FONT_M}`; ctx.fillStyle=L.chrome||L.soft;
+  ctx.fillText(`${String(idx+1).padStart(2,"0")} / ${String(total).padStart(2,"0")}`, M, 60);
+  ctx.textAlign="right"; ctx.font=`600 18px ${FONT_B}`;
+  const tt=(project.title||"").length>48 ? project.title.slice(0,46)+"…" : project.title;
+  ctx.fillText(tt, W-M, 60); ctx.textAlign="left";
+
+  const a0=ease((t-0.35)/0.7), slide=(1-a0)*26, icon=sc.icon||"idea";
+  ctx.save();
+  switch (sc.type){
+    case "title": {
+      const orbit=[...new Set(project.scenes.map(s=>s.icon).filter(x=>x && x!==icon))].slice(0,4);
+      hero(ctx, icon, HX+10, HY+10, 118, t, L, orbit);
+      ctx.globalAlpha=a0; ctx.fillStyle=L.ink;
+      const f=fitText(ctx, sc.heading, TW-40, 72, 42, 3, 800, FONT_D); const lh=f.size*1.1;
+      let y=HY - (f.lines.length*lh)/2 + f.size*0.75 + slide;
+      y=drawLines(ctx,f.lines,M,y,lh);
+      ctx.fillStyle=L.acc; ctx.fillRect(M, y-f.size*0.4, 170*ease((t-0.8)/0.8), 8);
+      const sub=(sc.points||[])[0];
+      if (sub){ ctx.globalAlpha=ease((t-1.1)/0.7); ctx.fillStyle=L.soft; const sf=fitText(ctx,sub,TW,30,22,2,400,FONT_B); drawLines(ctx,sf.lines,M,y+40,sf.size*1.35); }
+      break;
+    }
+    case "definition": {
+      hero(ctx, icon, HX, HY, HR, t, L);
+      ctx.globalAlpha=a0; ctx.fillStyle=L.acc2; ctx.font=`600 24px ${FONT_B}`; ctx.fillText(sc.heading||"", M, 170+slide);
+      ctx.fillStyle=L.acc; const f=fitText(ctx, sc.term||sc.heading, TW, 80, 44, 2, 800, FONT_D);
+      let y=drawLines(ctx,f.lines,M,170+f.size*1.1+slide,f.size*1.1);
+      const da=ease((t-1)/0.8); ctx.globalAlpha=da;
+      const d=fitText(ctx, sc.definition||"", TW-40, 34, 22, 5, 400, FONT_B);
+      ctx.fillStyle=L.acc2; ctx.fillRect(M, y+4, 6, d.lines.length*d.size*1.4*da);
+      ctx.fillStyle=L.ink; drawLines(ctx,d.lines,M+30,y+d.size+6,d.size*1.4);
+      break;
+    }
+    case "stat": {
+      const raw=String(sc.stat?.value||""), m=raw.match(/^([^\d]*)([\d.,]+)(.*)$/);
+      const num = m ? parseFloat(m[2].replace(/,/g,"")) : NaN, cnt=ease((t-0.6)/1.8);
+      // graphic: a ring for percentages, rising bars otherwise
+      if (/%/.test(raw) && num<=100){
+        const p=back((t-0.25)/0.7);
+        ctx.lineCap="round"; ctx.lineWidth=26; ctx.strokeStyle=L.disk; circle(ctx,HX,HY,HR*p); ctx.stroke();
+        ctx.strokeStyle=L.acc; ctx.beginPath(); ctx.arc(HX,HY,HR*p,-Math.PI/2,-Math.PI/2+Math.PI*2*(num/100)*cnt); ctx.stroke();
+        const ang=-Math.PI/2+Math.PI*2*(num/100)*cnt; ctx.fillStyle=L.ink; circle(ctx,HX+Math.cos(ang)*HR*p,HY+Math.sin(ang)*HR*p,8*clamp(cnt*4)); ctx.fill();
+        drawIcon(ctx, icon, HX, HY, 100, t, clamp((t-0.5)/1.1), L.acc2, L);
+      } else {
+        const hs=[0.32,0.5,0.42,0.68,1], bw=40, gap=18, x0=HX-(5*bw+4*gap)/2, base=HY+130;
+        ctx.strokeStyle=L.soft; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(x0-16,base); ctx.lineTo(x0+5*bw+4*gap+16,base); ctx.stroke();
+        hs.forEach((h,i)=>{ const gr=ease((t-0.5-i*0.18)/0.9), bh=210*h*gr; ctx.fillStyle=i===4?L.acc:L.disk; rr(ctx,x0+i*(bw+gap),base-bh,bw,bh,6); ctx.fill();
+          if (i<4){ ctx.strokeStyle=L.acc2; ctx.lineWidth=2; ctx.stroke(); } });
+        badge(ctx, icon, x0+4*(bw+gap)+bw/2, base-210*ease((t-1.22)/0.9)-48, 34, t, clamp((t-1.6)/0.6), L);
+      }
+      ctx.globalAlpha=a0; ctx.fillStyle=L.acc2; ctx.font=`700 30px ${FONT_D}`; ctx.fillText(sc.heading||"", M, 170+slide);
+      let shown=raw;
+      if (m){ const dec=(m[2].split(".")[1]||"").length; shown=m[1]+(num*cnt).toLocaleString("en-IN",{minimumFractionDigits:dec,maximumFractionDigits:dec})+m[3]; }
+      ctx.globalAlpha=ease((t-0.5)/0.5); ctx.fillStyle=L.acc; const f=fitText(ctx, shown, TW, 150, 70, 1, 800, FONT_D);
+      ctx.fillText(f.lines[0]||"", M, 340);
+      ctx.globalAlpha=ease((t-1.2)/0.8); ctx.fillStyle=L.ink;
+      const l=fitText(ctx, sc.stat?.label||"", TW, 36, 22, 3, 400, FONT_B); drawLines(ctx,l.lines,M,410,l.size*1.35);
+      break;
+    }
+    case "steps": {
+      const pts=(sc.points||[]).slice(0,4), n=Math.max(1,pts.length), icons=sc.icons||[];
+      ctx.globalAlpha=a0; ctx.fillStyle=L.ink; const hf=fitText(ctx, sc.heading, W-2*M-120, 50, 32, 2, 800, FONT_D);
+      drawLines(ctx,hf.lines,M,140+slide,hf.size*1.1);
+      badge(ctx, icon, W-M-40, 120, 36, t, clamp((t-0.4)/0.6), L);
+      const gap=56, bw=(W-2*M-gap*(n-1))/n, by=250, bh=290;
+      pts.forEach((p,i)=>{
+        const st=0.9+i*(dur*0.6/n), a=ease((t-st)/0.6), x=M+i*(bw+gap), yo=(1-a)*30;
+        ctx.globalAlpha=a; rr(ctx,x,by+yo,bw,bh,18); ctx.fillStyle=L.box; ctx.fill(); ctx.strokeStyle=L.acc2; ctx.lineWidth=2; ctx.stroke();
+        ctx.globalAlpha=1;
+        badge(ctx, normIcon(icons[i], p, i), x+bw/2, by+70+yo, 44, t+i, clamp((t-st-0.15)/0.6), L);
+        ctx.globalAlpha=a; ctx.fillStyle=L.acc; ctx.font=`800 26px ${FONT_D}`; ctx.textAlign="center"; ctx.fillText(`${i+1}`, x+bw/2, by+150+yo);
+        ctx.fillStyle=L.ink; const f=fitText(ctx,p,bw-40,n>3?22:26,17,3,600,FONT_B);
+        drawLines(ctx,f.lines,x+bw/2,by+188+yo,f.size*1.3); ctx.textAlign="left";
+        if (i<n-1){ const ax=x+bw+6, ay=by+bh/2, len=(gap-12)*ease((t-st-0.3)/0.4);
+          ctx.globalAlpha=1; ctx.strokeStyle=L.acc; ctx.lineWidth=3; ctx.setLineDash([5,6]); ctx.lineDashOffset=-t*20;
+          ctx.beginPath(); ctx.moveTo(ax,ay); ctx.lineTo(ax+len,ay); ctx.stroke(); ctx.setLineDash([]);
+          if (len>gap-20){ ctx.fillStyle=L.acc; ctx.beginPath(); ctx.moveTo(ax+len+4,ay); ctx.lineTo(ax+len-8,ay-8); ctx.lineTo(ax+len-8,ay+8); ctx.fill(); } }
+      });
+      break;
+    }
+    case "compare": {
+      ctx.globalAlpha=a0; ctx.fillStyle=L.ink; const hf=fitText(ctx, sc.heading, W-2*M, 50, 32, 2, 800, FONT_D);
+      drawLines(ctx,hf.lines,M,140+slide,hf.size*1.1);
+      const colW=(W-2*M-120)/2, top=250;
+      const vs=back((t-0.5)/0.6); ctx.globalAlpha=1;
+      ctx.strokeStyle=L.soft; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(W/2,top+44); ctx.lineTo(W/2,top+44+(H-200-top-44)*ease((t-0.8)/0.8)); ctx.stroke();
+      if (vs>0){ ctx.fillStyle=L.acc; circle(ctx,W/2,top+10,30*vs); ctx.fill(); ctx.fillStyle=L.bg1; ctx.font=`800 ${Math.round(22*vs)}px ${FONT_D}`; ctx.textAlign="center"; ctx.fillText("VS",W/2,top+18); ctx.textAlign="left"; }
+      [sc.left||{}, sc.right||{}].forEach((col,ci)=>{
+        const x=ci===0?M:W/2+60, st0=0.7+ci*(dur*0.35), clr=ci===0?L.acc2:L.acc;
+        badge(ctx, normIcon(col.icon, col.title, ci), x+34, top+10, 34, t+ci, clamp((t-st0)/0.6), L, clr);
+        ctx.globalAlpha=ease((t-st0-0.2)/0.6); ctx.fillStyle=clr; const tf=fitText(ctx,col.title||"",colW-90,32,22,1,700,FONT_D);
+        ctx.fillText(tf.lines[0]||"", x+84, top+21);
+        let y=top+100;
+        (col.points||[]).slice(0,4).forEach((p,i)=>{
+          const a=ease((t-st0-0.6-i*0.5)/0.5); ctx.globalAlpha=a;
+          ctx.strokeStyle=clr; ctx.lineWidth=3; ctx.lineCap="round"; ctx.beginPath(); ctx.moveTo(x+4,y-10); ctx.lineTo(x+4+12*a,y-10); ctx.stroke();
+          ctx.fillStyle=L.ink; const f=fitText(ctx,p,colW-30,27,19,2,400,FONT_B); y=drawLines(ctx,f.lines,x+28,y,f.size*1.3)+14;
+        });
+      });
+      break;
+    }
+    default: { // points
+      hero(ctx, icon, HX, HY, HR, t, L);
+      const pts=(sc.points||[]).slice(0,4), n=Math.max(1,pts.length), icons=sc.icons||[];
+      ctx.globalAlpha=a0; ctx.fillStyle=L.ink; const hf=fitText(ctx, sc.heading, TW, 52, 34, 2, 800, FONT_D);
+      let y=drawLines(ctx,hf.lines,M,140+slide,hf.size*1.1);
+      ctx.fillStyle=L.acc; ctx.fillRect(M,y-hf.size*0.55+12,90*ease((t-0.6)/0.6),6);
+      y+=44; const room=(H-160)-y, step=Math.min(84, room/n);
+      pts.forEach((p,i)=>{
+        const st=1+i*(dur*0.6/n), a=ease((t-st)/0.6), yy=y+i*step;
+        ctx.globalAlpha=1; badge(ctx, normIcon(icons[i], p, i), M+24, yy-8, 24, t+i*0.7, clamp((t-st)/0.6), L);
+        ctx.globalAlpha=a; ctx.fillStyle=L.ink; const f=fitText(ctx,p,TW-70,28,19,2,400,FONT_B);
+        drawLines(ctx,f.lines,M+66+(1-a)*24, yy+(f.lines.length>1?-12:2), f.size*1.25);
+      });
+    }
+  }
+  ctx.restore();
+
+  // scene-start wipe
+  if (t<0.55){ const e=ease(t/0.5), e2=ease((t-0.06)/0.5);
+    ctx.fillStyle=L.acc2; ctx.fillRect(W*e,0,W,H); ctx.fillStyle=L.acc; ctx.fillRect(W*e2,0,Math.max(0,W*(1-e2)),H);
+    ctx.fillStyle=L.bg1; ctx.globalAlpha=1-clamp(t/0.35); ctx.fillRect(W*e2+40,0,W,H); ctx.globalAlpha=1; }
+
+  if (caption){
+    ctx.font=`600 26px ${FONT_B}`; const lines=wrap(ctx,caption,W-2*M-40).slice(-2);
+    const ch=lines.length*36+24, cy=H-ch-26;
+    ctx.fillStyle=L.cap; rr(ctx,M-20,cy,W-2*M+40,ch,12); ctx.fill();
+    ctx.fillStyle=L.capInk; ctx.textAlign="center"; lines.forEach((l,i)=>ctx.fillText(l,W/2,cy+40+i*36)); ctx.textAlign="left";
+  }
+  ctx.fillStyle=L.acc; ctx.globalAlpha=.9; ctx.fillRect(0,H-6,W*clamp(t/dur),6); ctx.globalAlpha=1;
+}
+
+function captionAt(sc, charPos){
+  const ss=sentences(sc.narration); let acc=0;
+  for (const s of ss){ acc+=s.length; if (charPos<acc) return s.trim(); }
+  return (ss[ss.length-1]||"").trim();
+}
+
+/* ---------- Player ---------- */
+const cv=$('cv'), ctx=cv.getContext('2d');
+/* ---------- Google Cloud natural voices ---------- */
+const LEAD=0.3; // narration starts just after the scene wipe
+const G={key:"", voices:[], cache:new Map(), loadedFor:""};
+try{ G.key=localStorage.getItem("pagereel_gkey")||""; }catch(e){}
+let actx=null;
+function audioCtx(){ if (!actx){ const AC=window.AudioContext||window.webkitAudioContext; try{ actx=new AC({sampleRate:48000}); }catch(e){ actx=new AC(); } } return actx; }
+function cloudVoice(){ const v=($('voice')||{}).value||""; return /^[ge]:/.test(v) ? v : ""; }
+const voiceLabel=v=>v.slice(2).replace(/^[a-z]{2,3}-[A-Z]{2}-/,"").replace(/ExpressiveNeural$/," Expressive").replace(/Neural$/,"").replace(/-/g," ");
+/* PageReel Voice helper (free Microsoft voices via edge-tts, running on this computer) */
+const HELPER = location.port==="5577" ? "" : "http://127.0.0.1:5577";
+const E={on:false, voices:[], loadedFor:""};
+async function checkHelper(){
+  let ok=false;
+  try{ const r=await fetch(HELPER+"/health",{cache:"no-store"}); ok=r.ok && (await r.json()).app==="pagereel-voice"; }catch(e){}
+  if (ok!==E.on){ E.on=ok; E.loadedFor=""; }
+  $('helperBox').classList.toggle('on',ok);
+  if (!ok){ $('eStatus').innerHTML="Not running. Start <b>PageReel Voice</b> on this computer (double-click <i>Start PageReel</i>) for free natural voices."; E.voices=[]; fillVoices(); }
+  else await loadEdgeVoices();
+  return ok;
+}
+async function loadEdgeVoices(){
+  const lang=$('lang').value; if (!E.on) return;
+  if (E.loadedFor===lang){ fillVoices(); return; }
+  $('eStatus').textContent="Connected. Loading voices…";
+  try{ const r=await fetch(HELPER+"/voices?lang="+encodeURIComponent(lang)); const j=await r.json();
+    if (!r.ok) throw {msg:j.error};
+    E.voices=j.voices||[]; E.loadedFor=lang;
+    $('eStatus').textContent = E.voices.length ? `Connected. ${E.voices.length} free natural voice${E.voices.length>1?"s":""} for ${$('lang').selectedOptions[0].textContent}.` : `Connected, but there's no free voice for ${$('lang').selectedOptions[0].textContent}.`;
+  }catch(e){ E.voices=[]; E.loadedFor=""; $('eStatus').textContent="Connected, but the voice list didn't load. "+(e.msg||"Check your internet connection."); }
+  fillVoices();
+}
+const audioKey=(sc,name)=>name+"|"+(sc.narration||"");
+function sceneAudio(sc){ const n=cloudVoice(); return n ? (G.cache.get(audioKey(sc,n))||null) : null; }
+const VOICE_TIER=n=>/Chirp3-HD|Chirp-HD/.test(n)?0:/Neural2|Studio/.test(n)?1:/Wavenet/.test(n)?2:3;
+async function gFetch(path, body){
+  let r;
+  try{ r=await fetch(`https://texttospeech.googleapis.com/v1/${path}${path.includes("?")?"&":"?"}key=${encodeURIComponent(G.key)}`,
+      body?{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)}:undefined); }
+  catch(e){ throw {msg:"Couldn't reach Google's voice service. Check your internet connection"}; }
+  const j=await r.json().catch(()=>({}));
+  if (!r.ok){ const m=j?.error?.message||("error "+r.status);
+    throw {msg: /API key not valid/i.test(m) ? "That Google key isn't valid. Check it and try again"
+      : /has not been used|is disabled|SERVICE_DISABLED/i.test(m) ? "Turn on the Cloud Text-to-Speech API in your Google Cloud project, then try again"
+      : /billing/i.test(m) ? "Google needs billing turned on for this project before voices work"
+      : `Google voice error: ${m}`}; }
+  return j;
+}
+async function loadGoogleVoices(){
+  const lang=$('lang').value;
+  if (!G.key){ G.voices=[]; fillVoices(); return; }
+  if (G.loadedFor===lang+"|"+G.key){ fillVoices(); return; }
+  $('gStatus').textContent="Loading Google voices…";
+  try{
+    const j=await gFetch(`voices?languageCode=${lang}`);
+    G.voices=(j.voices||[]).filter(v=>(v.languageCodes||[]).some(c=>c.toLowerCase()===lang.toLowerCase()))
+      .sort((a,b)=>VOICE_TIER(a.name)-VOICE_TIER(b.name)||a.name.localeCompare(b.name));
+    G.loadedFor=lang+"|"+G.key;
+    $('gStatus').textContent=G.voices.length ? `Google: ${G.voices.length} voices added to the Voice list.` : "Google has no voices for this language yet.";
+  }catch(e){ G.voices=[]; G.loadedFor=""; $('gStatus').textContent=(e.msg||"Couldn't load Google voices")+"."; }
+  fillVoices();
+}
+async function synth(text, full){
+  const name=full.slice(2);
+  if (full.startsWith("e:")){
+    let r; try{ r=await fetch(HELPER+"/speak",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({text,voice:name,rate:"-5%"})}); }
+    catch(e){ throw {msg:"The PageReel Voice helper isn't running. Start it and try again"}; }
+    if (!r.ok){ const j=await r.json().catch(()=>({})); throw {msg:j.error||"The free voice service didn't answer"}; }
+    return await audioCtx().decodeAudioData(await r.arrayBuffer());
+  }
+  const lc=name.split("-").slice(0,2).join("-"), cfg={audioEncoding:"MP3", sampleRateHertz:48000};
+  if (VOICE_TIER(name)>0) cfg.speakingRate=0.95;
+  const j=await gFetch("text:synthesize",{input:{text}, voice:{languageCode:lc, name}, audioConfig:cfg});
+  const bin=atob(j.audioContent||""), u8=new Uint8Array(bin.length);
+  for (let i=0;i<bin.length;i++) u8[i]=bin.charCodeAt(i);
+  if (!u8.length) throw {msg:"Google returned no audio"};
+  return await audioCtx().decodeAudioData(u8.buffer);
+}
+async function ensureAudio(scenes, onStep){
+  const name=cloudVoice(); if (!name) return;
+  const todo=scenes.filter(s=>(s.narration||"").trim() && !G.cache.has(audioKey(s,name))), n=todo.length; let done=0;
+  if (!n) return;
+  onStep&&onStep(0,n);
+  const worker=async()=>{ while (todo.length){ const s=todo.shift(); G.cache.set(audioKey(s,name), await synth(s.narration,name)); done++; onStep&&onStep(done,n); } };
+  await Promise.all([worker(),worker(),worker()]);
+}
+function stopAudio(){ try{ P.src&&P.src.stop(); }catch(e){} P.src=null; P.audioDur=0; }
+function playBuf(buf, token){
+  const c=audioCtx(); c.resume();
+  const s=c.createBufferSource(); s.buffer=buf; s.connect(c.destination);
+  s.onended=()=>{ if (token===P.token) P.speechDone=true; };
+  s.start(c.currentTime+LEAD); P.src=s; P.audioDur=buf.duration;
+}
+const SAMPLE={en:"Hello! This is how the narration in your video will sound.",hi:"नमस्ते! आपके वीडियो की आवाज़ ऐसी सुनाई देगी।",kn:"ನಮಸ್ಕಾರ! ನಿಮ್ಮ ವೀಡಿಯೊದ ಧ್ವನಿ ಹೀಗೆ ಕೇಳಿಸುತ್ತದೆ.",ta:"வணக்கம்! உங்கள் வீடியோவின் குரல் இப்படித்தான் இருக்கும்.",te:"నమస్కారం! మీ వీడియోలో స్వరం ఇలా వినిపిస్తుంది.",ml:"നമസ്കാരം! നിങ്ങളുടെ വീഡിയോയിലെ ശബ്ദം ഇങ്ങനെയായിരിക്കും.",mr:"नमस्कार! तुमच्या व्हिडिओतील आवाज असा ऐकू येईल.",bn:"নমস্কার! আপনার ভিডিওর কণ্ঠস্বর এমন শোনাবে।",gu:"નમસ્તે! તમારા વિડિયોનો અવાજ આવો સંભળાશે.",es:"¡Hola! Así sonará la narración de tu vídeo.",fr:"Bonjour ! Voici comment sonnera la narration de votre vidéo.",de:"Hallo! So klingt die Erzählstimme in Ihrem Video."};
+
+const P = {idx:0, t0:performance.now(), playing:false, idleBase:0, idleT0:performance.now(), voice:true, token:0, charPos:null, speechDone:false, boundary:false};
+let look="sattva";
+
+function curT(){ return P.playing ? (performance.now()-P.t0)/1000 : P.idleBase + (performance.now()-P.idleT0)/1000; }
+function goIdle(t){ P.playing=false; P.idleBase=Math.max(t, estDur(project.scenes[P.idx])); P.idleT0=performance.now(); }
+function startScene(i, play){
+  P.ended=false; P.idx=clamp(i,0,project.scenes.length-1); P.t0=performance.now(); P.charPos=null; P.boundary=false; P.speechDone=!P.voice;
+  P.token++; try{ speechSynthesis.cancel(); }catch(e){} stopAudio();
+  if (play){ P.playing=true;
+    if (P.voice){ const sc=project.scenes[P.idx], a=sceneAudio(sc);
+      if (a) playBuf(a, P.token); else if (cloudVoice()) P.speechDone=true; else speak(sc, P.token); } }
+  else goIdle(0);
+  renderDots(); highlightCard();
+}
+const normLang=l=>String(l||"").replace("_","-").toLowerCase();
+const INDIAN_NAMES=/india|neerja|prabhat|heera|ravi|rishi|veena|lekha|aarav|kavya|ananya/i;
+/* Voices ranked for a language. For English, Indian English voices come first,
+   then Hindi voices (they read English with an Indian accent), then other English voices. */
+function rankVoices(lang){
+  if (!('speechSynthesis' in window)) return [];
+  const L=normLang(lang||"en-IN"), pre=L.split("-")[0];
+  const score=v=>{ const vl=normLang(v.lang); let s=0;
+    if (vl===L) s=100;
+    else if (pre==="en" && vl.startsWith("en") && INDIAN_NAMES.test(v.name)) s=95;
+    else if (pre==="en" && vl==="hi-in") s=60;
+    else if (vl.startsWith(pre)) s=30;
+    if (!s) return 0;
+    if (/natural|online|neural|enhanced|premium/i.test(v.name)) s+=10;
+    return s; };
+  return speechSynthesis.getVoices().map(v=>[score(v),v]).filter(x=>x[0]>0).sort((a,b)=>b[0]-a[0]).map(x=>x[1]);
+}
+function voiceTag(v){ const vl=normLang(v.lang); return vl==="en-in"||(vl.startsWith("en")&&INDIAN_NAMES.test(v.name)) ? "Indian English" : vl==="hi-in" ? "Hindi voice, Indian accent" : v.lang; }
+function pickVoice(){
+  const vs=speechSynthesis.getVoices(), sel=$('voice').value;
+  if (sel) return vs.find(v=>v.voiceURI===sel) || null;
+  return rankVoices(project.lang)[0] || null;
+}
+function speak(sc, token){
+  if (!('speechSynthesis' in window)){ P.speechDone=true; return; }
+  const parts=sentences(sc.narration).map(s=>s.trim()).filter(Boolean), v=pickVoice(), full=sc.narration||"";
+  let base=0; const offs=[];
+  parts.forEach(p=>{ const k=full.indexOf(p,base); offs.push(k<0?base:k); base=(k<0?base:k)+p.length; });
+  if (!parts.length){ P.speechDone=true; return; }
+  parts.forEach((p,i)=>{
+    const u=new SpeechSynthesisUtterance(p); if (v){ u.voice=v; u.lang=v.lang; } else u.lang=project.lang||"en-IN"; u.rate=0.95;
+    u.onstart=()=>{ if (token===P.token && !P.boundary) P.charPos=offs[i]; };
+    u.onboundary=e=>{ if (token===P.token){ P.boundary=true; P.charPos=offs[i]+(e.charIndex||0); } };
+    u.onend=u.onerror=()=>{ if (token===P.token && i===parts.length-1) P.speechDone=true; };
+    speechSynthesis.speak(u);
+  });
+}
+function frame(){
+  const sc=project.scenes[P.idx]; if (!sc){ requestAnimationFrame(frame); return; }
+  const dur=estDur(sc), t=curT();
+  const pos=P.audioDur ? ((t-LEAD)/P.audioDur)*(sc.narration||"").length : P.charPos!=null ? P.charPos : (t/dur)*(sc.narration||"").length;
+  drawScene(ctx, sc, P.idx, project.scenes.length, t, dur, look, P.playing ? captionAt(sc,pos) : "");
+  if (P.playing){
+    const done = P.voice ? (P.speechDone && t>2.5) : t>dur+0.4;
+    if (done){ if (P.idx<project.scenes.length-1) startScene(P.idx+1,true); else { goIdle(t); P.ended=true; setPlayLabel(); } }
+  }
+  const elapsed=project.scenes.slice(0,P.idx).reduce((a,s)=>a+estDur(s),0)+Math.min(t,dur);
+  const total=project.scenes.reduce((a,s)=>a+estDur(s),0);
+  $('time').textContent=`${fmt(elapsed)} / ${fmt(total)}`;
+  requestAnimationFrame(frame);
+}
+const fmt = s => `${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,"0")}`;
+function setPlayLabel(){ $('playBtn').textContent = P.playing ? "❚❚ Pause" : (P.voice ? "▶ Play with voice" : "▶ Play"); }
+$('playBtn').onclick=async()=>{
+  if (P.playing){ P.token++; try{speechSynthesis.cancel();}catch(e){} stopAudio(); goIdle(curT()); setPlayLabel(); return; }
+  if (P.voice && cloudVoice()){
+    audioCtx().resume(); const b=$('playBtn'); b.disabled=true;
+    try{ await ensureAudio(project.scenes,(d,n)=>{ b.textContent=`Preparing voice ${d}/${n}…`; }); }
+    catch(e){ status((e.msg||"Couldn't make the voice")+". Playing without it.",true); }
+    b.disabled=false;
+  }
+  startScene(P.ended ? 0 : P.idx, true); setPlayLabel();
+};
+$('prevBtn').onclick=()=>{ startScene(P.idx-1,P.playing); setPlayLabel(); };
+$('nextBtn').onclick=()=>{ startScene(P.idx+1,P.playing); setPlayLabel(); };
+$('muteBtn').onclick=()=>{ P.voice=!P.voice; $('muteBtn').textContent=P.voice?"Voice on":"Voice off"; $('muteBtn').setAttribute('aria-pressed',String(!P.voice));
+  if (P.playing) startScene(P.idx,true); setPlayLabel(); };
+$('look').onchange=e=>{ look=e.target.value; };
+
+function renderDots(){
+  const d=$('dots'); d.innerHTML="";
+  project.scenes.forEach((s,i)=>{ const b=document.createElement('button'); b.type="button"; b.title=`Scene ${i+1}: ${s.heading||""}`;
+    b.setAttribute('aria-label',b.title); b.className=i===P.idx?"cur":(i<P.idx?"past":""); b.onclick=()=>{ startScene(i,P.playing); setPlayLabel(); }; d.appendChild(b); });
+}
+
+/* ---------- Script editor ---------- */
+const KIND={title:"Title",points:"Key points",steps:"Steps",compare:"Compare",stat:"Number",definition:"Definition"};
+function renderCards(){
+  $('scriptTitle').textContent=`Script · ${project.title}`;
+  const box=$('cards'); box.innerHTML="";
+  project.scenes.forEach((s,i)=>{
+    const c=document.createElement('div'); c.className="card"; c.dataset.i=i;
+    const top=document.createElement('div'); top.className="top";
+    top.innerHTML=`<span class="num">${String(i+1).padStart(2,"0")}</span><span class="kind">${KIND[s.type]||"Scene"}</span>`;
+    const isel=document.createElement('select'); isel.className="iconsel"; isel.id=`ic${i}`; isel.setAttribute('aria-label','Main icon');
+    ICON_NAMES.forEach(n=>{ const o=document.createElement('option'); o.value=n; o.textContent=`Icon: ${n}`; isel.appendChild(o); });
+    isel.value=s.icon||"idea"; isel.onchange=()=>{ s.icon=isel.value; startScene(i,false); setPlayLabel(); };
+    top.appendChild(isel);
+    const jb=document.createElement('button'); jb.className="btn ghost jump"; jb.textContent="Show"; jb.type="button";
+    jb.onclick=()=>{ startScene(i,false); setPlayLabel(); window.scrollTo({top:0,behavior:"smooth"}); }; top.appendChild(jb); c.appendChild(top);
+    const two=document.createElement('div'); two.className="two";
+    const head=document.createElement('input'); head.type="text"; head.id=`h${i}`; head.value=s.heading||""; head.setAttribute('aria-label','Heading'); head.oninput=()=>{ s.heading=head.value; };
+    two.appendChild(head);
+    let pts;
+    if (s.type==="definition"){ pts=document.createElement('input'); pts.type="text"; pts.value=s.term||""; pts.oninput=()=>{ s.term=pts.value; }; pts.setAttribute('aria-label','Term'); }
+    else if (s.type==="stat"){ pts=document.createElement('input'); pts.type="text"; pts.value=s.stat?.value||""; pts.oninput=()=>{ s.stat=s.stat||{}; s.stat.value=pts.value; }; pts.setAttribute('aria-label','Number'); }
+    else if (s.type==="compare"){ pts=document.createElement('div'); pts.className="note"; pts.textContent=`${s.left?.title||""} vs ${s.right?.title||""}`; }
+    else { pts=document.createElement('textarea'); pts.value=(s.points||[]).join("\n"); pts.rows=3; pts.setAttribute('aria-label','On-screen points, one per line'); pts.oninput=()=>{ s.points=pts.value.split("\n").map(x=>x.trim()).filter(Boolean); }; }
+    pts.id=`p${i}`; two.appendChild(pts); c.appendChild(two);
+    const nar=document.createElement('textarea'); nar.id=`n${i}`; nar.value=s.narration||""; nar.setAttribute('aria-label','Narration'); nar.oninput=()=>{ s.narration=nar.value; };
+    c.appendChild(nar); box.appendChild(c);
+  });
+  highlightCard();
+}
+function highlightCard(){ document.querySelectorAll('.card').forEach(c=>c.classList.toggle('cur', +c.dataset.i===P.idx)); }
+
+/* ---------- Voices ---------- */
+function fillVoices(){
+  const sel=$('voice'), keep=sel.value, lang=$('lang').value; sel.innerHTML="";
+  if (E.voices.length){
+    const og=document.createElement('optgroup'); og.label="Free natural voices";
+    E.voices.forEach(v=>{ const o=document.createElement('option'); o.value="e:"+v.name;
+      o.textContent=`${voiceLabel("e:"+v.name)} · ${String(v.gender||"").toLowerCase()}`; og.appendChild(o); });
+    sel.appendChild(og);
+  }
+  if (G.voices.length){
+    const og=document.createElement('optgroup'); og.label="Google voices";
+    G.voices.forEach(v=>{ const o=document.createElement('option'); o.value="g:"+v.name;
+      const g=v.ssmlGender==="FEMALE"?"female":v.ssmlGender==="MALE"?"male":"";
+      o.textContent=`${v.name.replace(/^[a-z]{2,3}-[A-Z]{2}-/,"").replace(/-/g," ")}${g?" · "+g:""}`; og.appendChild(o); });
+    sel.appendChild(og);
+  }
+  const og2=document.createElement('optgroup'); og2.label="Device voices (robotic)";
+  const auto=document.createElement('option'); auto.value=""; auto.textContent="Device voice · auto"; og2.appendChild(auto);
+  rankVoices(lang).forEach(v=>{ const o=document.createElement('option'); o.value=v.voiceURI; o.textContent=`${v.name.replace(/Microsoft |Google /,"").replace(/ - .*$/,"").slice(0,22)} · device`; og2.appendChild(o); });
+  sel.appendChild(og2);
+  sel.value=(keep && [...sel.options].some(o=>o.value===keep)) ? keep : (E.voices.length ? "e:"+E.voices[0].name : G.voices.length ? "g:"+G.voices[0].name : "");
+}
+if ('speechSynthesis' in window) speechSynthesis.onvoiceschanged=fillVoices;
+$('lang').onchange=()=>{ loadGoogleVoices(); loadEdgeVoices(); };
+$('gKey').value=G.key;
+$('gKey').onchange=()=>{ G.key=$('gKey').value.trim(); try{ localStorage.setItem("pagereel_gkey",G.key); }catch(e){} G.loadedFor=""; loadGoogleVoices(); };
+$('voice').onchange=()=>{ if (P.playing) startScene(P.idx,false), setPlayLabel(); };
+$('testVoice').onclick=async()=>{
+  const name=cloudVoice(), lang=$('lang').value.split("-")[0], text=SAMPLE[lang]||SAMPLE.en;
+  if (!name){ try{ speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(text); const v=pickVoice(); if (v){u.voice=v;u.lang=v.lang;} speechSynthesis.speak(u); }catch(e){}
+    $('gStatus').textContent= E.on||G.key ? "That's a robotic device voice. Pick a natural voice under Voice." : "That's a robotic device voice. Start PageReel Voice for free natural voices."; return; }
+  const c=audioCtx(); c.resume(); $('gStatus').textContent="Making a sample…";
+  try{ const buf=await synth(text,name); const s=c.createBufferSource(); s.buffer=buf; s.connect(c.destination); s.start(); $('gStatus').textContent=`Playing ${voiceLabel(name)}.`; }
+  catch(e){ $('gStatus').textContent=(e.msg||"Couldn't play the sample")+"."; }
+};
+fillVoices(); loadGoogleVoices();
+checkHelper(); setInterval(()=>{ if (!E.on || !E.voices.length) checkHelper(); }, 4000);
+
+/* ---------- AI access outside Claude (your own API key) ---------- */
+const API_MODEL="claude-sonnet-5-5";
+const blobB64=b=>new Promise((res,rej)=>{ const fr=new FileReader(); fr.onload=()=>res(String(fr.result).split(",")[1]); fr.onerror=rej; fr.readAsDataURL(b); });
+async function apiJson(prompt, images, key){
+  const content=[];
+  for (const b of images||[]) content.push({type:"image",source:{type:"base64",media_type:"image/jpeg",data:await blobB64(b)}});
+  content.push({type:"text",text:prompt});
+  let r;
+  try{ r=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:{"content-type":"application/json","x-api-key":key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},
+      body:JSON.stringify({model:API_MODEL,max_tokens:12000,messages:[{role:"user",content}]})}); }
+  catch(e){ throw {msg:"Couldn't reach the AI service. Check your internet connection and try again."}; }
+  const j=await r.json().catch(()=>({}));
+  if (!r.ok) throw {msg: r.status===401 ? "That API key was rejected. Check it and try again."
+    : r.status===429 ? "The AI service is busy or your key hit its limit. Wait a minute and try again."
+    : `The AI request failed: ${j?.error?.message||("error "+r.status)}`};
+  const txt=(j.content||[]).filter(c=>c.type==="text").map(c=>c.text).join("");
+  const m=txt.match(/\{[\s\S]*\}/); if (!m) throw {code:"invalid_json"};
+  try{ return JSON.parse(m[0]); }catch(e){ throw {code:"invalid_json"}; }
+}
+try{ const k=localStorage.getItem("pagereel_key"); if (k) $('apiKey').value=k; }catch(e){}
+(async()=>{ const s=await window.claude?.use?.("sample"); if (!s) $('keyBox').hidden=false; })();
+
+/* ---------- Upload + generation ---------- */
+let pdfFile=null, nScenes=8;
+$('lenSeg').querySelectorAll('button').forEach(b=>b.onclick=()=>{ nScenes=+b.dataset.n; $('lenSeg').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b))); });
+const drop=$('drop');
+drop.onclick=()=>$('fileInput').click();
+drop.onkeydown=e=>{ if (e.key==="Enter"||e.key===" "){ e.preventDefault(); $('fileInput').click(); } };
+drop.ondragover=e=>{ e.preventDefault(); drop.classList.add('over'); };
+drop.ondragleave=()=>drop.classList.remove('over');
+drop.ondrop=e=>{ e.preventDefault(); drop.classList.remove('over'); setFile(e.dataTransfer.files[0]); };
+$('fileInput').onchange=e=>setFile(e.target.files[0]);
+function setFile(f){
+  if (!f) return;
+  if (!/pdf$/i.test(f.type) && !/\.pdf$/i.test(f.name)){ status("That file isn't a PDF. Choose a .pdf file.",true); return; }
+  pdfFile=f; $('fileName').textContent=f.name; $('genBtn').disabled=false; status("");
+}
+function status(msg,err){ $('status').textContent=msg; $('status').classList.toggle('err',!!err); }
+function stepState(s,state){ document.querySelectorAll('#steps li').forEach(li=>{ if (li.dataset.s===s) li.className=state; }); }
+function resetSteps(){ document.querySelectorAll('#steps li').forEach(li=>li.className=""); }
+
+async function readPdf(file){
+  if (!window.pdfjsLib) throw {code:"nolib"};
+  const doc=await pdfjsLib.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise;
+  let text=""; const pages=doc.numPages;
+  for (let p=1;p<=pages;p++){
+    status(`Reading page ${p} of ${pages}…`);
+    const tc=await (await doc.getPage(p)).getTextContent();
+    text+=`\n\n[Page ${p}]\n`+tc.items.map(it=>it.str+(it.hasEOL?"\n":" ")).join("");
+    if (text.length>70000) break;
+  }
+  return {doc, text:text.replace(/[ \t]+/g," ").trim(), pages};
+}
+async function pageImages(doc,max){
+  const out=[];
+  for (let p=1;p<=Math.min(doc.numPages,max);p++){
+    const page=await doc.getPage(p), vp=page.getViewport({scale:1.4}), c=document.createElement('canvas'); c.width=vp.width; c.height=vp.height;
+    await page.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;
+    out.push(await new Promise(r=>c.toBlob(r,"image/jpeg",0.82)));
+  }
+  return out;
+}
+function buildPrompt(langName,n,docText,fromImages){
+  return `You are turning a study document into a short animated explainer video, like a good teacher explaining the topic to a student. Every scene shows animated icons, so choose icons that really match the idea.
+
+Write ALL on-screen text and ALL narration in ${langName}. Keep technical terms, formulas and numbers accurate.${langName.startsWith('English') ? ' Use Indian English: British spellings (colour, metre), Indian number words such as lakh and crore where natural, and everyday Indian examples a CBSE/State-board student would recognise.' : ''}
+
+ICONS you may use (use these exact English ids, never anything else): ${ICON_NAMES.join(", ")}
+
+Make exactly ${n} scenes. Scene 1 must be type "title". The last scene must be type "points" and be a recap.
+Every scene has "icon": the main animated icon for that scene.
+Pick the scene type that best fits each idea, and vary the types across the video:
+- "title": {"type":"title","icon":"...","heading":"video title, max 8 words","points":["one-line subtitle"],"narration":"..."}
+- "points": {"type":"points","icon":"...","heading":"max 7 words","points":["2-4 items, each max 9 words"],"icons":["one icon per point"],"narration":"..."}
+- "steps": {"type":"steps","icon":"...","heading":"max 7 words","points":["2-4 steps in order, each max 8 words"],"icons":["one icon per step"],"narration":"..."}  (only for real processes or sequences)
+- "compare": {"type":"compare","icon":"...","heading":"max 7 words","left":{"title":"1-3 words","icon":"...","points":["2-3 items, max 7 words"]},"right":{"title":"1-3 words","icon":"...","points":["2-3 items, max 7 words"]},"narration":"..."}
+- "stat": {"type":"stat","icon":"...","heading":"max 6 words","stat":{"value":"a real number from the document, e.g. 72% or 1,200","label":"what it measures, max 12 words"},"narration":"..."}  (only if the document gives the number)
+- "definition": {"type":"definition","icon":"...","heading":"max 5 words","term":"the term","definition":"max 25 words","narration":"..."}
+
+Narration for each scene: 2-4 natural spoken sentences, 30-60 words, explaining rather than reading the slide aloud. Write it for a text-to-speech voice: no bullet symbols, no markdown, spell out symbols where needed.
+Use only facts that are in the document. Cover the most important ideas in a logical teaching order.
+
+Reply with JSON only, in this shape: {"title":"short topic name","scenes":[ ... ]}
+
+${fromImages ? "The document is provided as page images." : `DOCUMENT:\n"""\n${docText}\n"""`}`;
+}
+function cleanScenes(data){
+  const ok=new Set(["title","points","steps","compare","stat","definition"]);
+  const scenes=(data?.scenes||[]).filter(s=>s&&s.narration).map((s,si)=>{
+    const t=ok.has(s.type)?s.type:"points";
+    const out={type:t, heading:String(s.heading||""), narration:String(s.narration||"")};
+    out.icon=normIcon(s.icon, out.heading+" "+out.narration, si);
+    if (Array.isArray(s.points)) out.points=s.points.map(String).slice(0,4);
+    if (out.points) out.icons=out.points.map((p,i)=>normIcon((s.icons||[])[i], p, i+si));
+    if (t==="compare"){ const col=(c,i)=>({title:String(c?.title||""), icon:normIcon(c?.icon, c?.title, i), points:(c?.points||[]).map(String).slice(0,4)}); out.left=col(s.left,0); out.right=col(s.right,1); }
+    if (t==="stat"){ out.stat={value:String(s.stat?.value||""),label:String(s.stat?.label||"")}; if (!out.stat.value){ out.type="points"; out.points=[out.stat.label]; out.icons=[out.icon]; } }
+    if (t==="definition"){ out.term=String(s.term||s.heading||""); out.definition=String(s.definition||""); }
+    return out;
+  });
+  return {title:String(data?.title||"Your topic"), scenes};
+}
+function simpleScenes(text,n,name){
+  const ss=sentences(text.replace(/\[Page \d+\]/g," ")).map(s=>s.trim()).filter(s=>words(s)>=5&&words(s)<=45);
+  const per=Math.max(3,Math.floor(ss.length/(n-1)));
+  const scenes=[{type:"title",icon:guessIcon(text,0),heading:name,points:["An explainer made from your PDF"],narration:`This video walks through the main ideas in ${name}.`}];
+  for (let i=0;i<n-1 && i*per<ss.length;i++){
+    const chunk=ss.slice(i*per,i*per+3), pts=chunk.map(s=>s.split(/\s+/).slice(0,9).join(" "));
+    scenes.push({type:"points",icon:guessIcon(chunk.join(" "),i),heading:chunk[0].split(/\s+/).slice(0,7).join(" "),points:pts,icons:pts.map((p,j)=>guessIcon(p,i+j)),narration:chunk.join(" ")});
+  }
+  return {title:name, scenes};
+}
+
+$('genBtn').onclick=async()=>{
+  if (!pdfFile) return;
+  const btn=$('genBtn'); btn.disabled=true; resetSteps(); status("");
+  const langCode=$('lang').value, langName=$('lang').selectedOptions[0].textContent;
+  const baseName=pdfFile.name.replace(/\.pdf$/i,"").replace(/[_-]+/g," ").trim()||"Your topic";
+  try{
+    stepState("read","on");
+    const {doc,text,pages}=await readPdf(pdfFile);
+    stepState("read","done"); stepState("write","on");
+    const hasText=text.replace(/\[Page \d+\]/g,"").replace(/\s/g,"").length>200;
+    const sample=await window.claude?.use?.("sample");
+    const key=($('apiKey').value||"").trim();
+    let result;
+    if (sample){
+      const opts={modelTier:"default", onText:({text:tx})=>status(`Writing the script and picking icons in ${langName}… ${tx.length.toLocaleString()} characters`)};
+      let prompt;
+      if (hasText) prompt=buildPrompt(langName,nScenes,text.slice(0,60000),false);
+      else {
+        const lim=await sample.limits().catch(()=>null);
+        if (!lim?.images) throw {msg:"This PDF looks scanned (no selectable text). Try a PDF with selectable text."};
+        status("This PDF is scanned, so PageReel is reading the page images…");
+        opts.images=await pageImages(doc,Math.min(lim.images.maxCount,10));
+        prompt=buildPrompt(langName,nScenes,"",true);
+      }
+      result=cleanScenes(await sample.json(prompt,opts));
+    } else if (key){
+      try{ localStorage.setItem("pagereel_key", key); }catch(e){}
+      status(`Writing the script and picking icons in ${langName}… this takes about a minute.`);
+      const imgs = hasText ? [] : await pageImages(doc,10);
+      result=cleanScenes(await apiJson(buildPrompt(langName,nScenes,hasText?text.slice(0,60000):"",!hasText), imgs, key));
+    } else {
+      if (!hasText) throw {msg:"This PDF is scanned (no selectable text). Add your Anthropic API key above so PageReel can read the page images."};
+      result=simpleScenes(text,nScenes,baseName);
+    }
+    if (result.scenes.length<2) throw {msg:"The script came back empty. Try again, or try a shorter PDF."};
+    status(sample||key ? `Done. ${result.scenes.length} animated scenes from ${pages} page${pages>1?"s":""}. Press Play to watch with voice.`
+      : "Made a simple version straight from the PDF text. Add an Anthropic API key above for a proper teacher-style script with matching icons.");
+    project={title:result.title, lang:langCode, example:false, scenes:result.scenes};
+    $('exampleTag').hidden=true;
+    await loadFontsFor(project);
+    stepState("write","done"); stepState("ready","done");
+    renderCards(); startScene(0,false); setPlayLabel();
+    if (cloudVoice()){
+      try{ audioCtx(); await ensureAudio(project.scenes,(d,n)=>status(`Recording the narration with ${voiceLabel(cloudVoice())}… ${d} of ${n} scenes`));
+        status(`Done. ${project.scenes.length} animated scenes with natural narration. Press Play to watch.`); }
+      catch(e){ status((e.msg||"Couldn't record the narration")+". Press Make my video again, or pick another voice.",true); }
+      return;
+    }
+    const vs='speechSynthesis' in window ? speechSynthesis.getVoices() : [], best=rankVoices(langCode)[0];
+    if (langCode==="en-IN" && vs.length && (!best || voiceTag(best)!=="Indian English"))
+      status(`${$('status').textContent} Tip: this device has no Indian English voice${best&&normLang(best.lang)==="hi-in"?", so a Hindi voice is reading the English with an Indian accent":""}. Microsoft Edge has natural Indian English voices (Neerja, Prabhat).`);
+    else if (vs.length && !best)
+      status(`${$('status').textContent} Note: this device has no ${langName} voice installed, so narration may sound wrong. Captions are still in ${langName}.`);
+  } catch(e){
+    resetSteps(); const code=e?.code;
+    status(e?.msg || (code==="not_granted" ? "PageReel needs permission to use Claude to write the script. Allow it when asked, then try again."
+      : code==="rate_limited" ? "Too many requests right now. Wait a minute and try again."
+      : code==="nolib" ? "The PDF reader didn't load. Reload the page and try again."
+      : code==="invalid_json" ? "The script came back in the wrong format. Press Make my video again."
+      : (e?.name==="PasswordException" ? "This PDF is password-protected. Remove the password and try again." : "Something went wrong reading this PDF. Try again, or try a different file.")), true);
+  } finally { btn.disabled=false; }
+};
+async function loadFontsFor(pr){
+  const txt=pr.scenes.map(s=>[s.heading,s.narration,(s.points||[]).join(" ")].join(" ")).join(" ").slice(0,3000);
+  const fams=["Newsreader","Inter","Bricolage Grotesque","Noto Sans","Noto Sans Devanagari","Noto Sans Kannada","Noto Sans Tamil","Noto Sans Telugu","Noto Sans Malayalam","Noto Sans Bengali","Noto Sans Gujarati"];
+  try{ await Promise.all(fams.flatMap(f=>[document.fonts.load(`700 40px "${f}"`,txt),document.fonts.load(`400 40px "${f}"`,txt)])); }catch(e){}
+}
+
+/* ---------- Downloads ---------- */
+let downloads=null, lastVideo=null, busy=false;
+const note=t=>{ $('exportNote').textContent=t; };
+async function getDownloads(){ if (!downloads) downloads=await window.claude?.use?.("downloads") ?? null; return downloads; }
+getDownloads();
+const slug=s=>(s||"video").toLowerCase().replace(/[^\p{L}\p{N}]+/gu,"-").replace(/^-|-$/g,"").slice(0,50)||"video";
+const yieldNow=()=>new Promise(r=>{ const ch=new MessageChannel(); ch.port1.onmessage=()=>r(); ch.port2.postMessage(0); });
+const mb=n=>(n/1048576).toFixed(1)+" MB";
+
+async function saveFile(name, data, what, extra){
+  const d=await getDownloads();
+  if (!d){ // plain browser: ordinary download link
+    try{ const blob=data instanceof Blob?data:new Blob([data],{type:"text/plain"}); const url=URL.createObjectURL(blob);
+      const a=document.createElement('a'); a.href=url; a.download=name; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(()=>URL.revokeObjectURL(url),60000); note(`Downloaded ${name}. Check your Downloads folder.${extra?" "+extra:""}`); return true; }
+    catch(e){ note(`The ${what} couldn't be downloaded in this browser. Try Chrome or Edge.`); return false; } }
+  try{ await d.save({filename:name, data}); note(`Saved ${name}.${extra?" "+extra:""}`); return true; }
+  catch(e){ const c=e?.code;
+    note(c==="declined" ? `Save cancelled. Press "Save ${what}" to try again.`
+      : c==="rate_limited" ? "A save prompt is already open. Finish or close it, then press Save again."
+      : c==="too_large" ? "This file is too large to save here. Pick a shorter length and create it again."
+      : c==="rejected_extension"||c==="extension_not_enabled" ? `This view can't save .${name.split(".").pop()} files. Try the Claude app or claude.ai in Chrome.`
+      : `The ${what} couldn't be saved (${c||"unknown error"}). Press "Save ${what}" to try again.`);
+    return false; }
+}
+
+$('scriptBtn').onclick=async()=>{
+  const md=`# ${project.title}\n\n`+project.scenes.map((s,i)=>{
+    let b=`## Scene ${i+1}: ${s.heading}\n\n`;
+    if (s.type==="definition") b+=`**${s.term}**: ${s.definition}\n\n`;
+    if (s.type==="stat") b+=`**${s.stat?.value}**: ${s.stat?.label}\n\n`;
+    if (s.type==="compare") b+=`**${s.left?.title}**: ${(s.left?.points||[]).join("; ")}\n\n**${s.right?.title}**: ${(s.right?.points||[]).join("; ")}\n\n`;
+    if (s.points?.length && s.type!=="compare") b+=s.points.map(p=>`- ${p}`).join("\n")+"\n\n";
+    return b+`Narration: ${s.narration}\n`;
+  }).join("\n");
+  await saveFile(`${slug(project.title)}-script.md`, md, "script");
+};
+
+const FPS=30;
+function sceneTimeline(){ const durs=project.scenes.map(estDur); return {durs, total:durs.reduce((a,b)=>a+b,0)+0.6}; }
+function drawAtTime(cx, el, durs){ let i=0,acc=0; while (i<durs.length-1 && el>acc+durs[i]){ acc+=durs[i]; i++; }
+  const sc=project.scenes[i], t=el-acc, a=sceneAudio(sc), frac=a ? (t-LEAD)/a.duration : t/durs[i];
+  drawScene(cx,sc,i,project.scenes.length,t,durs[i],look,captionAt(sc,frac*(sc.narration||"").length)); }
+async function renderNarration(durs,total){
+  const SR=48000, oc=new OfflineAudioContext(1,Math.ceil(total*SR),SR); let acc=0;
+  project.scenes.forEach((s,i)=>{ const a=sceneAudio(s); if (a){ const src=oc.createBufferSource(); src.buffer=a; src.connect(oc.destination); src.start(acc+LEAD); } acc+=durs[i]; });
+  return (await oc.startRendering()).getChannelData(0);
+}
+
+/* Fast path: encode frame by frame with WebCodecs into a real MP4 (faster than real time, works in the background) */
+async function encodeMp4(onProgress, pcm){
+  if (typeof VideoEncoder==="undefined" || typeof VideoFrame==="undefined" || !window.Mp4Muxer) return null;
+  const tries=[["avc","avc1.4d0028"],["avc","avc1.42001f"],["avc","avc1.640028"],["vp9","vp09.00.31.08"]];
+  let pick=null;
+  for (const [mc,codec] of tries){ const cfg={codec,width:W,height:H,bitrate:2_500_000,framerate:FPS};
+    try{ if ((await VideoEncoder.isConfigSupported(cfg)).supported){ pick={mc,cfg}; break; } }catch(e){} }
+  if (!pick) return null;
+  let aPick=null;
+  if (pcm){
+    if (typeof AudioEncoder==="undefined" || typeof AudioData==="undefined") return null;
+    for (const [mc,codec] of [["aac","mp4a.40.2"],["opus","opus"]]){ const cfg={codec,sampleRate:48000,numberOfChannels:1,bitrate:128000};
+      try{ if ((await AudioEncoder.isConfigSupported(cfg)).supported){ aPick={mc,cfg}; break; } }catch(e){} }
+    if (!aPick) return null;
+    // Opus inside MP4 plays silently in some players (e.g. Windows Media Player). If this browser can record
+    // MP4 with AAC sound in real time, use that slower path instead so the video plays everywhere.
+    if (aPick.mc==="opus" && typeof MediaRecorder!=="undefined" && MediaRecorder.isTypeSupported("video/mp4;codecs=avc1.42E01F,mp4a.40.2")) return null;
+  }
+  const mopts={target:new Mp4Muxer.ArrayBufferTarget(), video:{codec:pick.mc,width:W,height:H}, fastStart:"in-memory"};
+  if (aPick) mopts.audio={codec:aPick.mc,numberOfChannels:1,sampleRate:48000};
+  const muxer=new Mp4Muxer.Muxer(mopts);
+  let encErr=null;
+  if (aPick){
+    const aenc=new AudioEncoder({output:(ch,meta)=>muxer.addAudioChunk(ch,meta), error:e=>{ encErr=e; }});
+    aenc.configure(aPick.cfg);
+    const F=4096;
+    for (let o=0;o<pcm.length;o+=F){ const n=Math.min(F,pcm.length-o);
+      const ad=new AudioData({format:"f32-planar",sampleRate:48000,numberOfFrames:n,numberOfChannels:1,timestamp:Math.round(o*1e6/48000),data:pcm.slice(o,o+n)});
+      aenc.encode(ad); ad.close(); if (encErr) throw encErr; if (aenc.encodeQueueSize>16) await yieldNow(); }
+    await aenc.flush(); aenc.close(); if (encErr) throw encErr;
+  }
+  const enc=new VideoEncoder({output:(chunk,meta)=>muxer.addVideoChunk(chunk,meta), error:e=>{ encErr=e; }});
+  enc.configure(pick.cfg);
+  const c=document.createElement('canvas'); c.width=W; c.height=H; const cx=c.getContext('2d');
+  const {durs,total}=sceneTimeline(), N=Math.ceil(total*FPS);
+  for (let i=0;i<N;i++){
+    drawAtTime(cx, i/FPS, durs);
+    const vf=new VideoFrame(c,{timestamp:Math.round(i*1e6/FPS), duration:Math.round(1e6/FPS)});
+    enc.encode(vf,{keyFrame:i%(FPS*2)===0}); vf.close();
+    if (encErr) throw encErr;
+    while (enc.encodeQueueSize>6) await yieldNow();
+    if (i%10===0){ onProgress(i/N); await yieldNow(); }
+  }
+  await enc.flush(); if (encErr) throw encErr;
+  muxer.finalize(); enc.close();
+  return {blob:new Blob([muxer.target.buffer],{type:"video/mp4"}), ext:"mp4", acodec:aPick?aPick.mc:""};
+}
+/* Fallback: record the canvas in real time */
+async function recordRealtime(onProgress, withAudio){
+  if (typeof MediaRecorder==="undefined" || !HTMLCanvasElement.prototype.captureStream) return null;
+  const mime=(withAudio?["video/mp4;codecs=avc1.42E01F,mp4a.40.2","video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus"]:[])
+    .concat(["video/mp4;codecs=avc1.42E01F","video/mp4","video/webm;codecs=vp9","video/webm"]).find(t=>MediaRecorder.isTypeSupported(t));
+  if (!mime) return null;
+  const c=document.createElement('canvas'); c.width=W; c.height=H; const cx=c.getContext('2d');
+  const stream=c.captureStream(FPS); let ac=null, dest=null;
+  if (withAudio){ ac=audioCtx(); await ac.resume(); dest=ac.createMediaStreamDestination(); stream.addTrack(dest.stream.getAudioTracks()[0]); }
+  const rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:5_000_000}), chunks=[];
+  rec.ondataavailable=e=>{ if (e.data.size) chunks.push(e.data); };
+  const stopped=new Promise(r=>rec.onstop=r), {durs,total}=sceneTimeline();
+  drawAtTime(cx,0,durs); rec.start(1000);
+  const start=performance.now();
+  if (ac){ const t0=ac.currentTime; let acc=0; project.scenes.forEach((s,i)=>{ const a=sceneAudio(s); if (a){ const src=ac.createBufferSource(); src.buffer=a; src.connect(dest); src.start(t0+acc+LEAD); } acc+=durs[i]; }); }
+  await new Promise(res=>{ const tick=()=>{ const el=(performance.now()-start)/1000;
+    drawAtTime(cx,Math.min(el,total-0.01),durs); onProgress(el/total, true);
+    if (el>=total) res(); else requestAnimationFrame(tick); }; tick(); });
+  rec.stop(); await stopped;
+  return {blob:new Blob(chunks,{type:mime.split(";")[0]}), ext:mime.startsWith("video/mp4")?"mp4":"webm"};
+}
+
+let allowSilent=false;
+function whyNoVoice(){
+  if (!P.voice) return "Voice is switched off. Press \"Voice off\" under the player to turn it back on.";
+  if (!cloudVoice()) return E.on
+    ? "No natural voice is picked under Voice. Device voices can't be saved into a video, so choose Neerja or Prabhat."
+    : "The PageReel Voice helper isn't running, so there's no voice to put in the video. Double-click \"Start PageReel\", wait for the green dot, then create the video again.";
+  return "";
+}
+$('dlBtn').onclick=async()=>{
+  if (busy) return;
+  const reason=whyNoVoice();
+  if (reason && !allowSilent){
+    allowSilent=true;
+    note(`${reason} To make it without voice anyway, press Create video file again.`); $('exportNote').classList.add('warn'); return;
+  }
+  allowSilent=false; $('exportNote').classList.remove('warn');
+  busy=true; P.token++; try{speechSynthesis.cancel();}catch(e){} stopAudio(); if (P.playing) goIdle(curT()); setPlayLabel();
+  $('dlBtn').disabled=true; $('saveBtn').hidden=true; $('bar').hidden=false; $('barFill').style.width="0";
+  const prog=(f,realtime)=>{ $('barFill').style.width=`${clamp(f)*100}%`;
+    note(realtime ? `Recording… ${Math.round(clamp(f)*100)}%. Keep this tab open and visible until it finishes.` : `Creating your video${pcm?" with narration":""}… ${Math.round(clamp(f)*100)}%`); };
+  let out=null, withAudio=false, pcm=null, voiceProblem=reason;
+  if (!reason){
+    audioCtx().resume();
+    try{ await ensureAudio(project.scenes,(d,n)=>note(`Recording the narration… ${d} of ${n} scenes`));
+      withAudio=project.scenes.every(s=>!(s.narration||"").trim() || sceneAudio(s));
+      if (!withAudio) voiceProblem="Some scenes have no narration audio."; }
+    catch(e){ voiceProblem=(e.msg||"The narration couldn't be made")+"."; }
+  }
+  if (withAudio){
+    const tl=sceneTimeline(); pcm=await renderNarration(tl.durs,tl.total);
+    let peak=0; for (let i=0;i<pcm.length;i+=97) peak=Math.max(peak,Math.abs(pcm[i]));
+    if (peak<0.001){ withAudio=false; pcm=null; voiceProblem="The narration came back silent from the voice service."; }
+  }
+  try{ out=await encodeMp4(prog,pcm); }catch(e){ console.warn("Fast encoder failed, falling back", e); out=null; }
+  if (!out){ try{ out=await recordRealtime(prog,withAudio); }catch(e){ out=null; } }
+  $('bar').hidden=true; busy=false; $('dlBtn').disabled=false;
+  if (!out || !out.blob.size){ note("This browser can't create video files. Open PageReel in Chrome or Edge on a computer and try again."); return; }
+  lastVideo={name:`${slug(project.title)}.${out.ext}`, blob:out.blob};
+  $('saveBtn').textContent=`Save video (${mb(out.blob.size)})`; $('saveBtn').hidden=false;
+  const extra = withAudio
+    ? `It includes the narration (${voiceLabel(cloudVoice())}).${out.acodec==="opus"||out.ext==="webm" ? " If your video player plays it silently, open it in Chrome, Edge or VLC." : ""}`
+    : `It has NO voice: ${voiceProblem}`;
+  if (!withAudio) $('exportNote').classList.add('warn');
+  note(`Your video is ready: ${lastVideo.name}, ${mb(out.blob.size)}. ${extra}`);
+  await saveFile(lastVideo.name, lastVideo.blob, "video", extra);
+};
+$('saveBtn').onclick=()=>{ if (lastVideo) saveFile(lastVideo.name, lastVideo.blob, "video"); };
+
+/* ---------- Boot ---------- */
+renderCards(); renderDots(); setPlayLabel(); startScene(0,false);
+loadFontsFor(project).finally(()=>requestAnimationFrame(frame));
+})();
+</script>
+
+</body>
+</html>
