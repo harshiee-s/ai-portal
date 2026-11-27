@@ -1276,7 +1276,8 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-auth.js";
 import {
   getFirestore, collection, getDocs, getDoc, addDoc, setDoc, updateDoc, deleteDoc,
-  doc, query, where, orderBy, limit, onSnapshot, serverTimestamp
+  doc, query, where, orderBy, limit, onSnapshot, serverTimestamp, deleteField,
+  initializeFirestore, persistentLocalCache, persistentMultipleTabManager
 } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
 
 // Board/Class option lists — declared up top since several pieces of
@@ -1351,7 +1352,78 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getDb(app);
-function getDb(a){ return getFirestore(a); }
+// Speed: keep a local copy of the data in the browser (IndexedDB) so repeat
+// logins show everything instantly from cache, then sync only what changed.
+// Falls back to the plain in-memory setup if the browser can't do that
+// (e.g. private browsing).
+function getDb(a){
+  try{
+    return initializeFirestore(a, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
+  }catch(e){
+    console.warn('Offline cache unavailable, using default Firestore', e);
+    return getFirestore(a);
+  }
+}
+// Speed: uploaded HTML files (AI Knowledge, Study Materials, Question Bank,
+// Question Paper) are stored in their own documents in "resourceContent",
+// keyed by the resource's id, and only downloaded when someone opens that
+// file — instead of every file's full contents being downloaded at login.
+const RESOURCE_CONTENT_COL = 'resourceContent';
+const movedResourceContent = new Set();
+async function moveInlineResourceContent(cfg, rows){
+  // One-time clean-up for files uploaded before this change: moves their
+  // inline htmlContent out of the list document. Admins only.
+  if(!currentProfile || currentProfile.role !== 'admin') return;
+  for(const r of rows){
+    if(typeof r.htmlContent !== 'string' || movedResourceContent.has(r.id)) continue;
+    movedResourceContent.add(r.id);
+    try{
+      await setDoc(doc(db, RESOURCE_CONTENT_COL, r.id), { htmlContent: r.htmlContent, module: cfg.key });
+      await updateDoc(doc(db, cfg.collection, r.id), { htmlContent: deleteField() });
+    }catch(err){ console.warn('Could not move content for', cfg.key, r.id, err); movedResourceContent.delete(r.id); }
+  }
+}
+// Speed: profile photos are shrunk to a small JPEG before saving (they were
+// stored full-size, and every student/mentor list downloads them all).
+const PHOTO_MAX_PX = 256;
+const PHOTO_SHRINK_ABOVE = 60 * 1024; // data-URL length; smaller photos are left alone
+function shrinkPhotoDataUrl(dataUrl){
+  return new Promise(resolve=>{
+    if(!dataUrl || typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image') || dataUrl.length <= PHOTO_SHRINK_ABOVE){ resolve(dataUrl); return; }
+    const img = new Image();
+    img.onload = ()=>{
+      try{
+        const scale = Math.min(1, PHOTO_MAX_PX / Math.max(img.width, img.height));
+        const c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(img.width*scale));
+        c.height = Math.max(1, Math.round(img.height*scale));
+        const g = c.getContext('2d');
+        g.fillStyle = '#fff'; g.fillRect(0,0,c.width,c.height);
+        g.drawImage(img, 0, 0, c.width, c.height);
+        const out = c.toDataURL('image/jpeg', 0.82);
+        resolve(out.length < dataUrl.length ? out : dataUrl);
+      }catch(e){ resolve(dataUrl); }
+    };
+    img.onerror = ()=>resolve(dataUrl);
+    img.src = dataUrl;
+  });
+}
+const shrunkPhotoIds = new Set();
+async function shrinkStoredPhotos(collectionName, rows){
+  // One-time clean-up for photos saved full-size before this change. Admins only.
+  if(!currentProfile || currentProfile.role !== 'admin') return;
+  if(!['students','mentors'].includes(collectionName)) return;
+  for(const r of rows){
+    if(!r.photoUrl || r.photoUrl.length <= PHOTO_SHRINK_ABOVE || shrunkPhotoIds.has(r.id)) continue;
+    shrunkPhotoIds.add(r.id);
+    const small = await shrinkPhotoDataUrl(r.photoUrl);
+    if(small === r.photoUrl) continue;
+    try{ await updateDoc(doc(db, collectionName, r.id), { photoUrl: small }); }
+    catch(err){ console.warn('Could not shrink photo', collectionName, r.id, err); continue; }
+    // The same photo is copied onto the login profile (users/{uid}) for accounts made via Create User.
+    try{ await updateDoc(doc(db, 'users', r.id), { photoUrl: small }); }catch(e){ /* no login profile for this row */ }
+  }
+}
 
 let currentUser = null;
 let currentProfile = null;
@@ -2262,6 +2334,7 @@ function renderEntityPage(key){
     rows.sort((a,b)=> (b.createdAt||'').localeCompare(a.createdAt||''));
     entityCache[key] = rows;
     rehydrateAll();
+    shrinkStoredPhotos(cfg.collection, rows);
   }, (err)=>{ console.warn(key, err); });
 }
 
@@ -2572,9 +2645,9 @@ window.openMyProfileModal = function(){
     if(!file.type.startsWith('image/')){ showToast('Please choose an image file.', true); fileInput.value=''; return; }
     if(file.size > 1.5*1024*1024){ showToast('Photo is too large — please use an image under 1.5MB.', true); fileInput.value=''; return; }
     const reader = new FileReader();
-    reader.onload = ()=>{
-      hidden.value = reader.result;
-      fileInput.closest('.photo-upload-row').querySelector('.photo-upload-preview').innerHTML = `<img src="${escapeAttr(reader.result)}" alt="">`;
+    reader.onload = async ()=>{
+      hidden.value = await shrinkPhotoDataUrl(reader.result);
+      fileInput.closest('.photo-upload-row').querySelector('.photo-upload-preview').innerHTML = `<img src="${escapeAttr(hidden.value)}" alt="">`;
       removeBtn.style.display = '';
     };
     reader.readAsDataURL(file);
@@ -2864,9 +2937,9 @@ function wirePhotoFields(cfg){
       if(!file.type.startsWith('image/')){ showToast('Please choose an image file.', true); fileInput.value=''; return; }
       if(file.size > 1.5*1024*1024){ showToast('Photo is too large — please use an image under 1.5MB.', true); fileInput.value=''; return; }
       const reader = new FileReader();
-      reader.onload = ()=>{
-        hidden.value = reader.result;
-        if(preview) preview.outerHTML = avatarHtml('', reader.result, 'photo-upload-preview');
+      reader.onload = async ()=>{
+        hidden.value = await shrinkPhotoDataUrl(reader.result);
+        if(preview) preview.outerHTML = avatarHtml('', hidden.value, 'photo-upload-preview');
         if(removeBtn) removeBtn.style.display = '';
       };
       reader.readAsDataURL(file);
@@ -2971,6 +3044,7 @@ function initResourceModule(cfg){
     cfg.rows = snap.docs.map(d=>({id:d.id, ...d.data()}));
     cfg.rows.sort((a,b)=>(b.createdAt||'').localeCompare(a.createdAt||''));
     renderResourceBrowser(cfg);
+    moveInlineResourceContent(cfg, cfg.rows);
     if(cfg.key==='lessons') refreshDependentViews(); // keeps the dashboard's "Active Lessons" stat in sync
   }, (err)=>{ console.warn(cfg.key, err); });
 }
@@ -3337,8 +3411,14 @@ async function saveResource(cfg){
     };
     if(isVideo){ data.name = lessonName; data.videoUrl = videoUrl; }
     else if(isAudio){ data.name = audioName; data.audioUrl = audioUrl; }
-    else { data.fileName = cfg.uploadFile.fileName; data.htmlContent = cfg.uploadFile.htmlContent; }
-    await addDoc(collection(db, cfg.collection), data);
+    else { data.fileName = cfg.uploadFile.fileName; }
+    if(isVideo || isAudio){
+      await addDoc(collection(db, cfg.collection), data);
+    } else {
+      const newRef = doc(collection(db, cfg.collection));
+      await setDoc(doc(db, RESOURCE_CONTENT_COL, newRef.id), { htmlContent: cfg.uploadFile.htmlContent, module: cfg.key });
+      await setDoc(newRef, data);
+    }
     showToast(isVideo ? 'Lesson added.' : isAudio ? 'Audio added.' : 'Uploaded successfully.');
     closeModal();
     cfg.browsePath = { board, className, subjectId, subjectName: subject?subject.name:'', chapterId, chapterName: chapter?chapter.name:'', topicId, topicName: topic?topic.name:'', subtopic };
@@ -3353,12 +3433,25 @@ function viewResource(moduleKey, id){
   if(!row) return;
   activeViewerModule = cfg;
   document.getElementById('aiViewerTitle').textContent = stripHtmlExt(row.fileName) || row.subtopic || 'View Content';
+  document.getElementById('aiViewerTitle').dataset.rid = id;
   document.getElementById('aiViewerMeta').textContent = [row.board, row.className, row.subjectName, row.chapterName, row.topicName, row.subtopic].filter(Boolean).join(' • ');
   document.getElementById('aiViewerBackBtn').innerHTML = `<i class="fa-solid fa-arrow-left"></i> Back to ${cfg.label}`;
   document.getElementById('aiViewerBackBtn').onclick = ()=>goToPage(cfg.key);
   document.querySelectorAll('.page').forEach(el=>el.classList.remove('active'));
   document.getElementById('page-resourceViewer').classList.add('active');
-  document.getElementById('aiViewerFrame').srcdoc = row.htmlContent || '<p style="font-family:sans-serif;padding:1rem;color:#888;">No content.</p>';
+  const frame = document.getElementById('aiViewerFrame');
+  const noContent = '<p style="font-family:sans-serif;padding:1rem;color:#888;">No content.</p>';
+  if(typeof row.htmlContent === 'string'){
+    frame.srcdoc = row.htmlContent || noContent;
+  } else {
+    frame.srcdoc = '<p style="font-family:sans-serif;padding:1rem;color:#888;">Loading…</p>';
+    getDoc(doc(db, RESOURCE_CONTENT_COL, id)).then(snap=>{
+      if(activeViewerModule !== cfg || document.getElementById('aiViewerTitle').dataset.rid !== id) return; // user moved on
+      frame.srcdoc = (snap.exists() && snap.data().htmlContent) || noContent;
+    }).catch(err=>{
+      frame.srcdoc = '<p style="font-family:sans-serif;padding:1rem;color:#c33;">Could not load this file: ' + escapeHtml(err.message||'') + '</p>';
+    });
+  }
   document.getElementById('sidebar').classList.remove('open');
   document.getElementById('main').scrollTo(0,0);
 }
@@ -3515,7 +3608,11 @@ function wireAudioPlayer(){
 
 window.deleteResource = async function(moduleKey, id){
   if(!confirm('Delete this entry? This cannot be undone.')) return;
-  try{ await deleteDoc(doc(db, RESOURCE_MODULES[moduleKey].collection, id)); showToast('Entry deleted.'); }
+  try{
+    await deleteDoc(doc(db, RESOURCE_MODULES[moduleKey].collection, id));
+    deleteDoc(doc(db, RESOURCE_CONTENT_COL, id)).catch(()=>{}); // video/audio entries have no content doc
+    showToast('Entry deleted.');
+  }
   catch(err){ showToast(err.message, true); }
 }
 
@@ -3777,8 +3874,8 @@ document.getElementById('cuPhotoFile').addEventListener('change', ()=>{
   if(!file.type.startsWith('image/')){ showToast('Please choose an image file.', true); fileInput.value=''; return; }
   if(file.size > 1.5*1024*1024){ showToast('Photo is too large — please use an image under 1.5MB.', true); fileInput.value=''; return; }
   const reader = new FileReader();
-  reader.onload = ()=>{
-    cuPhotoDataUrl = reader.result;
+  reader.onload = async ()=>{
+    cuPhotoDataUrl = await shrinkPhotoDataUrl(reader.result);
     document.getElementById('cuPhotoPreview').innerHTML = `<img src="${escapeAttr(cuPhotoDataUrl)}" alt="">`;
     document.getElementById('cuPhotoRemove').style.display = '';
   };
@@ -4051,4 +4148,4 @@ document.getElementById('modalOverlay').addEventListener('click', (e)=>{ if(e.ta
 })();
 </script>
 </body>
-</html>
+</html>s
