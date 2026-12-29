@@ -150,35 +150,52 @@ img{display:block;max-width:100%;}
 @media (prefers-reduced-motion:reduce){.loader-shelf span{animation:none;}}
 .loader-text{margin-top:1.3rem;color:var(--text-2);font-size:.8rem;font-weight:600;}
 
-/* ===== LOGIN — floating glass card over a spatial backdrop ===== */
-#loginScreen{position:fixed;inset:0;z-index:999;display:none;align-items:center;justify-content:center;padding:1.5rem;
-  background:var(--navy) url('bck-lg.png') center/cover no-repeat;}
+/* ===== LOGIN — same look as the app: lavender page, white card, bookshelf. Follows light/dark ===== */
+#loginScreen{position:fixed;inset:0;z-index:999;display:none;padding:1.5rem;overflow-y:auto;
+  background:
+    radial-gradient(40% 35% at 8% 0%, rgba(206,197,251,.45), transparent 70%),
+    radial-gradient(35% 30% at 100% 0%, rgba(252,221,130,.18), transparent 70%),
+    radial-gradient(45% 40% at 90% 100%, rgba(180,210,246,.28), transparent 70%),
+    linear-gradient(180deg,#F7F5FE 0%,#F3F1FC 100%);}
+[data-theme="dark"] #loginScreen{background:
+    radial-gradient(40% 35% at 8% 0%, rgba(106,85,242,.22), transparent 70%),
+    radial-gradient(45% 40% at 90% 100%, rgba(59,130,246,.12), transparent 70%),
+    linear-gradient(180deg,#100E22 0%,#0B0A18 100%);}
 #loginScreen.show{display:flex;}
-#loginScreen::before{content:'';position:absolute;inset:0;background:
-  linear-gradient(160deg, rgba(5,7,14,.78) 0%, rgba(11,17,32,.6) 100%),
-  radial-gradient(ellipse 620px 520px at 10% 6%, rgba(217,178,76,.22), transparent 60%),
-  radial-gradient(ellipse 520px 420px at 92% 92%, rgba(108,92,231,.26), transparent 60%);}
-.login-shell{position:relative;width:100%;max-width:960px;min-height:580px;display:grid;grid-template-columns:1fr 1fr;border-radius:var(--radius-xl);overflow:hidden;border:1px solid rgba(255,255,255,.28);box-shadow:var(--shadow-lg), 0 0 0 1px rgba(255,255,255,.05) inset;}
-.login-brand{background:linear-gradient(160deg,rgba(11,17,32,.15) 0%,rgba(11,17,32,.55) 100%), url('home-1.png') center/cover no-repeat, var(--navy);padding:3rem 2.6rem;display:flex;flex-direction:column;color:#fff;position:relative;overflow:hidden;}
-.login-brand::before{content:'';position:absolute;inset:0;background-image:radial-gradient(circle at 85% 15%, rgba(217,178,76,.22), transparent 55%);}
-.login-brand::after{content:'';position:absolute;inset:0 0 auto 0;height:1px;background:linear-gradient(90deg, transparent, rgba(255,255,255,.35), transparent);}
-.brand-mark{position:relative;display:flex;align-items:center;gap:.7rem;}
-.brand-ring{width:52px;height:52px;border-radius:50%;overflow:hidden;background:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 3px rgba(217,178,76,.3), 0 8px 20px -6px rgba(0,0,0,.5);flex-shrink:0;}
+.login-shell{position:relative;margin:auto;width:100%;max-width:960px;min-height:580px;display:grid;grid-template-columns:1fr 1fr;border-radius:var(--radius-xl);overflow:hidden;background:var(--surface);border:1px solid var(--glass-edge);box-shadow:var(--shadow-lg);}
+.login-brand{position:relative;overflow:hidden;display:flex;flex-direction:column;padding:2.6rem 2.6rem 2rem;background:#F3F0FD;color:var(--text);}
+.login-brand::before{content:'';position:absolute;top:-90px;right:-100px;width:290px;height:290px;border-radius:50%;background:#E8E2FC;}
+[data-theme="dark"] .login-brand{background:#1C1935;}
+[data-theme="dark"] .login-brand::before{background:rgba(106,85,242,.14);}
+.brand-mark{position:relative;display:flex;align-items:center;gap:.8rem;}
+.brand-ring{width:54px;height:54px;border-radius:50%;overflow:hidden;background:#fff;flex-shrink:0;box-shadow:0 0 0 2px #fff, 0 0 0 3.5px #D9D2FB, 0 6px 14px -6px rgba(60,45,150,.35);}
+[data-theme="dark"] .brand-ring{box-shadow:0 0 0 2px #1C1935, 0 0 0 3.5px #4A3FA0;}
 .brand-ring img{width:100%;height:100%;object-fit:cover;}
-.brand-name{font-family:var(--font);font-weight:800;font-size:1.05rem;line-height:1.15;letter-spacing:.02em;}
-.brand-sub{font-size:.62rem;letter-spacing:.14em;color:rgba(255,255,255,.5);text-transform:uppercase;margin-top:2px;}
-.login-brand h1{position:relative;font-family:var(--font);font-weight:800;font-size:2.1rem;line-height:1.25;margin-top:3rem;max-width:320px;}
-.login-brand p{position:relative;font-size:.9rem;color:rgba(255,255,255,.65);margin-top:1rem;max-width:300px;line-height:1.6;}
-.login-brand-foot{position:relative;margin-top:auto;padding-top:2rem;font-size:.78rem;color:rgba(255,255,255,.45);}
-.login-form-panel{position:relative;padding:3rem 2.8rem;display:flex;flex-direction:column;justify-content:center;
-  background:rgba(255,255,255,.74);backdrop-filter:var(--blur-m);-webkit-backdrop-filter:var(--blur-m);
-  border-left:1px solid rgba(255,255,255,.5);}
-.login-form-panel::before{content:'';position:absolute;inset:0;background:var(--sheen);opacity:.5;pointer-events:none;}
+.brand-name{font-weight:800;font-size:1.05rem;line-height:1.15;letter-spacing:.01em;color:var(--text);}
+.brand-sub{font-size:.6rem;font-weight:700;letter-spacing:.12em;color:var(--purple);text-transform:uppercase;margin-top:3px;}
+[data-theme="dark"] .brand-sub,[data-theme="dark"] .auth-link{color:#9A8BFF;}
+.login-brand h1{position:relative;font-weight:800;font-size:1.8rem;line-height:1.25;letter-spacing:-.03em;margin-top:2.2rem;max-width:340px;}
+.login-brand p{position:relative;font-size:.88rem;color:var(--text-2);margin-top:.8rem;max-width:330px;line-height:1.6;}
+.login-shelf{position:relative;display:flex;align-items:flex-end;gap:.6rem;margin-top:auto;padding:1.8rem .8rem 7px;}
+.login-shelf::after{content:'';position:absolute;left:0;right:0;bottom:0;height:7px;border-radius:3px;background:var(--plank);box-shadow:0 3px 0 var(--plank-edge);}
+.login-shelf span{writing-mode:vertical-rl;transform:rotate(180deg);width:38px;display:flex;align-items:center;padding:.7rem 0;border-radius:3px 3px 8px 8px;
+  font-size:.66rem;font-weight:700;white-space:nowrap;color:#25203F;box-shadow:inset 3px 0 0 rgba(0,0,0,.06), inset -3px 0 0 rgba(255,255,255,.45);}
+[data-theme="dark"] .login-shelf span{filter:saturate(.85) brightness(.92);}
+.login-shelf span:nth-child(1){height:112px;background:var(--sp-yellow);}
+.login-shelf span:nth-child(2){height:130px;background:var(--sp-green);}
+.login-shelf span:nth-child(3){height:118px;background:var(--sp-blue);}
+.login-shelf span:nth-child(4){height:136px;background:var(--sp-pink);}
+.login-shelf span:nth-child(5){height:108px;background:var(--sp-lav);}
+.login-shelf span:nth-child(6){height:124px;background:var(--sp-peach);}
+.login-brand-foot{position:relative;padding-top:1.5rem;font-size:.74rem;color:var(--text-2);}
+.login-form-panel{position:relative;padding:3rem 2.8rem;display:flex;flex-direction:column;justify-content:center;background:var(--surface);color:var(--text);}
+.login-mobile-brand{display:none;}
+[data-theme="dark"] #authMsg.err{color:#FF9DA0;}
+[data-theme="dark"] #authMsg.ok{color:#6FE0AC;}
 .auth-tabs{display:flex;gap:.4rem;background:rgba(16,24,40,.06);padding:4px;border-radius:99px;margin-bottom:1.8rem;width:fit-content;box-shadow:inset 0 1px 2px rgba(16,24,40,.12);position:relative;}
 .auth-tab{padding:.5rem 1.2rem;border-radius:99px;font-size:.82rem;font-weight:600;color:var(--text-2);transition:var(--t);position:relative;}
 .auth-tab.active{background:linear-gradient(180deg,var(--navy-3),var(--navy));color:#fff;box-shadow:0 4px 10px -3px rgba(11,17,32,.5), inset 0 1px 0 rgba(255,255,255,.2);}
-.login-form-panel{position:relative;}
-.login-form-panel h2{position:relative;font-size:1.5rem;font-weight:700;margin-bottom:.3rem;}
+.login-form-panel h2{position:relative;font-size:1.55rem;font-weight:800;letter-spacing:-.03em;margin-bottom:.3rem;}
 .login-form-panel p.sub{position:relative;font-size:.85rem;color:var(--text-2);margin-bottom:1.6rem;}
 .f-group{margin-bottom:1rem;position:relative;}
 .f-label{display:block;font-size:.76rem;font-weight:600;color:var(--text-2);margin-bottom:.35rem;}
@@ -205,7 +222,7 @@ img{display:block;max-width:100%;}
 #authMsg.ok{background:var(--green-bg);color:#0C8A52;border:1px solid rgba(18,183,106,.25);display:block;}
 .first-admin-note{margin-top:1.4rem;display:flex;gap:.55rem;padding:.7rem .85rem;background:var(--purple-bg);border:1px solid rgba(108,92,231,.2);border-radius:var(--radius-sm);font-size:.76rem;color:#4a3fae;line-height:1.5;backdrop-filter:blur(6px);}
 .first-admin-note i{margin-top:2px;}
-@media(max-width:760px){.login-shell{grid-template-columns:1fr;min-height:auto;}.login-brand{display:none;}.login-form-panel{padding:2.4rem 1.8rem;border-left:none;}}
+@media(max-width:760px){.login-shell{grid-template-columns:1fr;min-height:auto;}.login-brand{display:none;}.login-mobile-brand{display:flex;margin-bottom:2rem;}.login-form-panel{padding:2.4rem 1.8rem;}}
 
 /* ===== APP SHELL — floating spatial dock: sidebar & topbar are glass panels
    hovering above the aurora, separated by real gaps so depth reads clearly ===== */
@@ -891,9 +908,17 @@ tbody tr:hover{background:#F8F6FF;}
       </div>
       <h1>Manage your entire learning ecosystem from one place.</h1>
       <p>Students, mentors, subjects, topics, lessons, quizzes and AI-driven insights — all in the Admin Portal.</p>
+      <div class="login-shelf" aria-hidden="true"><span>Lessons</span><span>Study Materials</span><span>Quizzes</span><span>Question Papers</span><span>Sessions</span><span>AI Knowledge</span></div>
       <div class="login-brand-foot">&copy; 2026 Sri Hari Sattva Jnana. All rights reserved.</div>
     </div>
     <div class="login-form-panel">
+      <div class="brand-mark login-mobile-brand">
+        <div class="brand-ring"><img class="app-logo-img" alt="Sri Hari Sattva Jnana logo"></div>
+        <div>
+          <div class="brand-name">Sri Hari Sattva Jnana</div>
+          <div class="brand-sub">AI-Integrated Learning</div>
+        </div>
+      </div>
       <div id="loginFormWrap">
         <h2>Welcome Back! 👋</h2>
         <p class="sub">Sign in with your Admin, Mentor, or Student account.</p>
@@ -1104,7 +1129,10 @@ tbody tr:hover{background:#F8F6FF;}
     <section class="page" id="page-questionPaper">
       <div class="page-head">
         <div><h2>Question Paper</h2></div>
-        <button class="btn btn-primary" id="addBtn-questionPaper"><i class="fa-solid fa-upload"></i> Upload</button>
+        <div style="display:flex;gap:.6rem;flex-wrap:wrap;">
+          <button class="btn btn-ghost" id="bulkBtn-questionPaper"><i class="fa-solid fa-layer-group"></i> Bulk Upload</button>
+          <button class="btn btn-primary" id="addBtn-questionPaper"><i class="fa-solid fa-upload"></i> Upload</button>
+        </div>
       </div>
       <div class="ai-breadcrumb" id="breadcrumb-questionPaper"></div>
       <div class="table-panel">
@@ -2040,7 +2068,7 @@ function buildSearchResults(query){
           sub:`${cfg.label} • ${[r.subjectName,r.chapterName].filter(Boolean).join(' › ')}`,
           action:()=>{
             closeMobileSearch();
-            cfg.browsePath = browsePathOf(r);
+            cfg.browsePath = browsePathOf(cfg, r);
             goToPage(cfg.key);
             renderResourceBrowser(cfg);
             if(cfg.itemType==='video') viewLessonVideo(cfg.key, r.id);
@@ -3158,6 +3186,7 @@ function wirePhotoFields(cfg){
   });
 }
 window.closeModal = function(){
+  if(bulkUploading){ showToast('Please wait until the upload finishes.', true); return; }
   document.getElementById('modalOverlay').classList.remove('show');
   document.getElementById('modalBox').classList.remove('wide');
   document.getElementById('modalSaveBtn').style.display = '';
@@ -3232,11 +3261,12 @@ async function saveEntity(key, editId){
    Subtopic, browsed as a drill-down folder view, then viewed inline
    in the portal.
    ================================================================= */
+// subjectLevel: papers cover a whole subject, so there is no Chapter/Topic/Subtopic.
 const RESOURCE_MODULES = {
   aiKnowledge:    { key:'aiKnowledge',    label:'AI Knowledge Base', singular:'Knowledge Entry',  icon:'fa-brain',        collection:'aiKnowledge',    itemType:'html',  rows:[], browsePath:{}, uploadFile:null },
   studyMaterials: { key:'studyMaterials', label:'Study Materials',   singular:'Study Material',   icon:'fa-book-open',    collection:'studyMaterials', itemType:'html',  rows:[], browsePath:{}, uploadFile:null },
   questionBank:   { key:'questionBank',   label:'Question Bank',     singular:'Question Bank Item', icon:'fa-list-check', collection:'questionBank',   itemType:'html',  rows:[], browsePath:{}, uploadFile:null },
-  questionPaper:  { key:'questionPaper',  label:'Question Paper',    singular:'Question Paper',   icon:'fa-file-lines',   collection:'questionPaper',  itemType:'html',  rows:[], browsePath:{}, uploadFile:null },
+  questionPaper:  { key:'questionPaper',  label:'Question Paper',    singular:'Question Paper',   icon:'fa-file-lines',   collection:'questionPaper',  itemType:'html', subjectLevel:true,  rows:[], browsePath:{}, uploadFile:null },
   lessons:        { key:'lessons',        label:'Learning Lessons',  singular:'Lesson',           icon:'fa-clapperboard', collection:'lessons',        itemType:'video', rows:[], browsePath:{}, uploadFile:null },
   audioLessons:   { key:'audioLessons',   label:'Audio Explanations', singular:'Audio Explanation', icon:'fa-headphones', collection:'audioLessons',   itemType:'audio', rows:[], browsePath:{}, uploadFile:null }
 };
@@ -3248,6 +3278,11 @@ function initResourceModule(cfg){
   const addBtn = document.getElementById('addBtn-'+cfg.key);
   if(readOnly){ if(addBtn) addBtn.style.display = 'none'; }
   else if(addBtn){ addBtn.addEventListener('click', ()=>openResourceUploadModal(cfg)); }
+  const bulkBtn = document.getElementById('bulkBtn-'+cfg.key);
+  if(bulkBtn){
+    if(readOnly) bulkBtn.style.display = 'none';
+    else bulkBtn.addEventListener('click', ()=>openBulkUploadModal(cfg));
+  }
   document.getElementById('grid-'+cfg.key).addEventListener('click', (e)=>{
     const card = e.target.closest('[data-cat]');
     if(!card) return;
@@ -3319,8 +3354,10 @@ function renderResourceBreadcrumb(cfg){
 // The folder an item lives in. Topic and Subtopic are optional: an item without
 // a topic sits directly inside its chapter, and one without a subtopic directly
 // inside its topic.
-function browsePathOf(r){
-  const p = { board:r.board, className:r.className, subjectId:r.subjectId, subjectName:r.subjectName, chapterId:r.chapterId, chapterName:r.chapterName };
+function browsePathOf(cfg, r){
+  const p = { board:r.board, className:r.className, subjectId:r.subjectId, subjectName:r.subjectName };
+  if(cfg.subjectLevel) return p;
+  p.chapterId = r.chapterId; p.chapterName = r.chapterName;
   if(r.topicId){
     p.topicId = r.topicId; p.topicName = r.topicName;
     if(r.subtopic) p.subtopic = r.subtopic;
@@ -3335,6 +3372,7 @@ function renderResourceBrowser(cfg){
   if(!p.board) return renderResBoardLevel(cfg, grid);
   if(!p.className) return renderResClassLevel(cfg, grid);
   if(!p.subjectId) return renderResSubjectLevel(cfg, grid);
+  if(cfg.subjectLevel) return renderResFileLevel(cfg, grid);
   if(!p.chapterId) return renderResChapterLevel(cfg, grid);
   if(!p.topicId) return renderResTopicLevel(cfg, grid);
   if(!p.subtopic) return renderResSubtopicLevel(cfg, grid);
@@ -3396,7 +3434,8 @@ function renderResSubtopicLevel(cfg, grid){
 }
 function renderResFileLevel(cfg, grid){
   const p = cfg.browsePath;
-  const rows = visibleRows(cfg).filter(r=>r.board===p.board && r.className===p.className && r.subjectId===p.subjectId && r.chapterId===p.chapterId && r.topicId===p.topicId && r.subtopic===p.subtopic);
+  const rows = visibleRows(cfg).filter(r=>r.board===p.board && r.className===p.className && r.subjectId===p.subjectId
+    && (cfg.subjectLevel || (r.chapterId===p.chapterId && r.topicId===p.topicId && r.subtopic===p.subtopic)));
   const isVideo = cfg.itemType==='video';
   const isAudio = cfg.itemType==='audio';
   if(!rows.length){
@@ -3450,6 +3489,7 @@ function openResourceUploadModal(cfg){
       <select class="f-input" style="padding-left:.9rem;" id="resSubject" disabled><option value="">— Select Class first —</option></select>
       <p id="resSubjectHint" style="font-size:.72rem;color:var(--text-3);margin-top:.35rem;"></p>
     </div>
+    <div style="${cfg.subjectLevel ? 'display:none;' : ''}">
     <div class="f-group"><label class="f-label">Chapter</label>
       <select class="f-input" style="padding-left:.9rem;" id="resChapter" disabled><option value="">— Select Subject first —</option></select>
       <p id="resChapterHint" style="font-size:.72rem;color:var(--text-3);margin-top:.35rem;"></p>
@@ -3461,6 +3501,7 @@ function openResourceUploadModal(cfg){
     <div class="f-group"><label class="f-label">Subtopic (optional)</label>
       <input class="f-input" style="padding-left:.9rem;" id="resSubtopic" list="resSubtopicList" placeholder="e.g. Types of Reactions" autocomplete="off">
       <datalist id="resSubtopicList"></datalist>
+    </div>
     </div>
     ${isVideo ? `
     <div class="f-group"><label class="f-label">Lesson Name</label>
@@ -3627,10 +3668,10 @@ async function saveResource(cfg){
   const board = document.getElementById('resBoard').value;
   const className = document.getElementById('resClass').value;
   const subjectId = document.getElementById('resSubject').value;
-  const chapterId = document.getElementById('resChapter').value;
-  const topicId = document.getElementById('resTopic').value;
-  const subtopic = document.getElementById('resSubtopic').value.trim();
-  if(!board || !className || !subjectId || !chapterId){ showToast('Please fill in Board, Class, Subject and Chapter.', true); return; }
+  const chapterId = cfg.subjectLevel ? '' : document.getElementById('resChapter').value;
+  const topicId = cfg.subjectLevel ? '' : document.getElementById('resTopic').value;
+  const subtopic = cfg.subjectLevel ? '' : document.getElementById('resSubtopic').value.trim();
+  if(!board || !className || !subjectId || (!chapterId && !cfg.subjectLevel)){ showToast(`Please fill in Board, Class${cfg.subjectLevel ? ' and Subject' : ', Subject and Chapter'}.`, true); return; }
 
   let lessonName = '', videoUrl = '', audioName = '', audioUrl = '';
   if(isVideo){
@@ -3669,10 +3710,141 @@ async function saveResource(cfg){
     }
     showToast(isVideo ? 'Lesson added.' : isAudio ? 'Audio added.' : 'Uploaded successfully.');
     closeModal();
-    cfg.browsePath = browsePathOf(data);
+    cfg.browsePath = browsePathOf(cfg, data);
     renderResourceBrowser(cfg);
   }catch(err){ showToast(err.message, true); }
   finally{ btn.disabled=false; btn.textContent = isVideo?'Add Lesson':isAudio?'Add Audio':'Upload'; }
+}
+
+/* ---- Bulk upload: pick Board, Class and Subject once, then many HTML files ---- */
+let bulkUploading = false;
+function openBulkUploadModal(cfg){
+  modalCtx = null;
+  const items = []; // {file, id, state:'ready'|'uploading'|'done'|'failed', msg}
+  document.getElementById('modalTitle').textContent = `Bulk Upload — ${cfg.label}`;
+  document.getElementById('modalBody').innerHTML = `
+    <div class="f-group"><label class="f-label" for="bulkBoard">Board</label>
+      <select class="f-input" style="padding-left:.9rem;" id="bulkBoard">
+        <option value="">— Select Board —</option>
+        ${BOARD_OPTIONS.map(b=>`<option value="${b}">${b}</option>`).join('')}
+      </select>
+    </div>
+    <div class="f-group"><label class="f-label" for="bulkClass">Class</label>
+      <select class="f-input" style="padding-left:.9rem;" id="bulkClass">
+        <option value="">— Select Class —</option>
+        ${CLASS_OPTIONS.map(c=>`<option value="${c}">${c}</option>`).join('')}
+      </select>
+    </div>
+    <div class="f-group"><label class="f-label" for="bulkSubject">Subject</label>
+      <select class="f-input" style="padding-left:.9rem;" id="bulkSubject"></select>
+    </div>
+    <div class="f-group"><label class="f-label" for="bulkFiles">HTML Files</label>
+      <input class="f-input" style="padding-left:.9rem;" type="file" id="bulkFiles" accept=".html,.htm,text/html" multiple>
+      <p style="font-size:.72rem;color:var(--text-3);margin-top:.35rem;">Choose many files at once, up to ~800KB each.</p>
+    </div>
+    <div id="bulkList" style="max-height:260px;overflow-y:auto;"></div>`;
+  const boardSel = document.getElementById('bulkBoard');
+  const classSel = document.getElementById('bulkClass');
+  const subjSel = document.getElementById('bulkSubject');
+  const input = document.getElementById('bulkFiles');
+  const list = document.getElementById('bulkList');
+  const saveBtn = document.getElementById('modalSaveBtn');
+  const fillSubjects = ()=>{
+    const ready = boardSel.value && classSel.value;
+    const subjects = ready ? (entityCache.subjects||[]).filter(s=>s.board===boardSel.value && s.className===classSel.value) : [];
+    subjSel.disabled = !subjects.length;
+    subjSel.innerHTML = `<option value="">${!ready ? '— Select Board and Class first —' : subjects.length ? '— Select Subject —' : 'No subjects for this Board and Class yet'}</option>`
+      + subjects.map(s=>`<option value="${s.id}">${escapeHtml(s.name)}</option>`).join('');
+  };
+  // Pre-fill from the folder you're currently in.
+  boardSel.value = cfg.browsePath.board || '';
+  classSel.value = cfg.browsePath.className || '';
+  fillSubjects();
+  if(cfg.browsePath.subjectId) subjSel.value = cfg.browsePath.subjectId;
+
+  // Why a file will not be uploaded, or '' if it is good to go.
+  const problem = it=>{
+    if(!/\.html?$/i.test(it.file.name)) return 'Not an HTML file';
+    if(it.file.size > AI_MAX_FILE_BYTES) return `Too large (${Math.round(it.file.size/1024)}KB)`;
+    if(it.state!=='done' && cfg.rows.some(r=>r.subjectId===subjSel.value && r.fileName===it.file.name && r.id!==it.id)) return 'Already uploaded for this subject';
+    return '';
+  };
+  const pending = ()=>items.filter(it=>it.state!=='done' && !problem(it));
+  const render = ()=>{
+    list.innerHTML = items.map((it,i)=>{
+      const bad = problem(it);
+      const [color, text] = it.state==='done' ? ['var(--green)','Uploaded'] : it.state==='uploading' ? ['var(--purple)','Uploading...']
+        : bad ? ['var(--red)', bad+' — will be skipped'] : it.state==='failed' ? ['var(--red)', it.msg] : ['var(--text-3)', `Ready (${Math.max(1,Math.round(it.file.size/1024))}KB)`];
+      return `<div style="display:flex;align-items:center;gap:.6rem;padding:.45rem 0;border-bottom:1px solid var(--border);">
+        <div style="flex:1;min-width:0;"><div style="font-size:.82rem;font-weight:600;overflow-wrap:anywhere;">${escapeHtml(stripHtmlExt(it.file.name))}</div>
+        <div style="font-size:.72rem;color:${color};">${escapeHtml(text)}</div></div>
+        ${bulkUploading || it.state==='done' ? '' : `<button type="button" class="icon-btn" title="Remove from list" data-remove="${i}"><i class="fa-solid fa-xmark"></i></button>`}
+      </div>`;
+    }).join('');
+    list.querySelectorAll('[data-remove]').forEach(b=>b.addEventListener('click', ()=>{ items.splice(Number(b.dataset.remove),1); render(); }));
+    if(!bulkUploading){
+      const n = pending().length;
+      saveBtn.textContent = n ? `Upload ${n} file${n===1?'':'s'}` : 'Upload';
+    }
+  };
+  input.addEventListener('change', ()=>{
+    [...input.files].forEach(file=>{ if(!items.some(it=>it.file.name===file.name)) items.push({ file, id:'', state:'ready', msg:'' }); });
+    items.sort((a,b)=>a.file.name.localeCompare(b.file.name, undefined, {numeric:true}));
+    input.value = '';
+    render();
+  });
+  [boardSel, classSel].forEach(el=>el.addEventListener('change', ()=>{ fillSubjects(); render(); }));
+  subjSel.addEventListener('change', render);
+
+  document.getElementById('modalOverlay').classList.add('show');
+  document.getElementById('modalBox').classList.remove('wide');
+  saveBtn.style.display = '';
+  document.getElementById('modalCancelBtn').textContent = 'Cancel';
+  render();
+  saveBtn.onclick = async ()=>{
+    const subject = (entityCache.subjects||[]).find(s=>s.id===subjSel.value);
+    if(!subject){ showToast('Please select Board, Class and Subject.', true); return; }
+    const queue = pending();
+    if(!queue.length){ showToast(items.length ? 'There are no new files to upload.' : 'Please choose files to upload.', true); return; }
+    const place = { board:subject.board, className:subject.className, subjectId:subject.id, subjectName:subject.name||'' };
+    const startedAt = Date.now();
+    let ok = 0;
+    bulkUploading = true;
+    saveBtn.disabled = boardSel.disabled = classSel.disabled = subjSel.disabled = input.disabled = true;
+    try{
+      for(const [i, it] of queue.entries()){
+        saveBtn.textContent = `Uploading ${i+1} of ${queue.length}...`;
+        it.state = 'uploading'; render();
+        try{
+          if(!navigator.onLine) throw new Error('No internet connection');
+          const htmlContent = await it.file.text();
+          if(!it.id) it.id = doc(collection(db, cfg.collection)).id; // kept, so a retry reuses the same entry
+          await setDoc(doc(db, RESOURCE_CONTENT_COL, it.id), { htmlContent, module: cfg.key });
+          await setDoc(doc(db, cfg.collection, it.id), {
+            ...place, chapterId:'', chapterName:'', topicId:'', topicName:'', subtopic:'',
+            status:'Published', fileName: it.file.name,
+            createdAt: new Date(startedAt - i).toISOString() // lists show newest first, so this keeps the files in name order
+          });
+          it.state = 'done'; ok++;
+        }catch(err){
+          console.error('Bulk upload error:', it.file.name, err);
+          it.state = 'failed'; it.msg = 'Failed: ' + (err.message || 'please try again');
+        }
+      }
+    }finally{
+      bulkUploading = false;
+      saveBtn.disabled = boardSel.disabled = classSel.disabled = subjSel.disabled = input.disabled = false;
+    }
+    if(ok){ cfg.browsePath = browsePathOf(cfg, place); renderResourceBrowser(cfg); }
+    const failed = queue.length - ok;
+    if(failed){
+      render();
+      showToast(`${ok} uploaded, ${failed} failed. Press Upload to try the failed ones again.`, true);
+    } else {
+      showToast(`${ok} file${ok===1?'':'s'} uploaded to ${escapeHtml(place.subjectName)}.`);
+      closeModal();
+    }
+  };
 }
 
 function viewResource(moduleKey, id){
